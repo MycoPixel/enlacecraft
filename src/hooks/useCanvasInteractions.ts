@@ -668,7 +668,7 @@ export function useCanvasInteractions(svgRef: RefObject<SVGSVGElement>) {
       dragRef.current = { mode: "bond", from: startAtom };
       return;
     }
-  }, [clientToWorld, pickAtom, pickBond, clearLongPress, abortDrag, openContextMenuAt]);
+  }, [clientToWorld, svgRef, pickAtom, pickBond, clearLongPress, abortDrag, openContextMenuAt]);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     // A press that turns into a drag is not a long-press. Same 8px threshold
@@ -971,7 +971,7 @@ export function useCanvasInteractions(svgRef: RefObject<SVGSVGElement>) {
       store.setCycleRadiusTransient(drag.cycleId, radius);
       store.setStatus("status.scaleCycle");
     }
-  }, [clientToWorld, abortDrag, pickAtom, pickBond, clearLongPress]);
+  }, [clientToWorld, svgRef, pickAtom, pickBond, clearLongPress]);
 
   /**
    * A cancelled pointer must NOT be treated as a successful release.
@@ -992,7 +992,7 @@ export function useCanvasInteractions(svgRef: RefObject<SVGSVGElement>) {
       if (touchPointersRef.current.size < 2) pinchRef.current = null;
     }
     abortDrag();
-  }, [abortDrag]);
+  }, [abortDrag, clearLongPress]);
 
   const onPointerUp = useCallback((e: React.PointerEvent) => {
     clearLongPress();
@@ -1268,7 +1268,7 @@ export function useCanvasInteractions(svgRef: RefObject<SVGSVGElement>) {
       store.setTool("select");
       store.setStatus("status.ready");
     }
-  }, [clientToWorld, pickAtom, pickBond, abortDrag, clearLongPress]);
+  }, [clientToWorld, svgRef, pickAtom, pickBond, abortDrag, clearLongPress]);
 
   const onDoubleClick = useCallback((e: React.MouseEvent) => {
     const store = useMoleculeStore.getState();
@@ -1357,7 +1357,7 @@ export function useCanvasInteractions(svgRef: RefObject<SVGSVGElement>) {
       origPositions: ids.map((id) => ({ id, x: store.molecule.atoms[id].x, y: store.molecule.atoms[id].y })),
       before: { molecule: store.molecule, annotations: store.annotations },
     };
-  }, [clientToWorld, svgRef, pickAtom, pickBond]);
+  }, [clientToWorld, svgRef]);
 
   const onPointerLeave = useCallback(() => {
     const store = useMoleculeStore.getState();

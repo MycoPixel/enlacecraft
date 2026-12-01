@@ -1,129 +1,269 @@
-# Builds the desktop installers for Linux and Windows.
+# Builds the desktop installers for Linux and Windows, and attaches them to a
+# GitHub Release.
 #
 # WHY THIS EXISTS
 # ---------------
 # All three bundled Python backends are frozen with PyInstaller, which cannot
 # cross-compile - a Linux build has to happen on Linux and a Windows build on
-# Windows. That used to mean freezing three backends by hand on two machines,
-# hand-copying ~1.5GB of generated output into resources/, keeping two package
-# .json versions in sync by hand, then publishing each platform's installer
-# separately. This does all of it from one push.
+# Windows. This workflow does both from one run, so a release does not depend
+# on someone remembering to freeze the backends on two machines and copy ~1.5GB
+# of output into resources/ by hand.
 #
-# IT BUILDS, IT DOESN'T PUBLISH
-# -----------------------------
-# The installers are uploaded as workflow artifacts. Publishing to this repo's
-# GitHub Releases is left as a deliberate manual step, so no token with write
-# access is needed in CI, and nothing can ship without a human deciding to. To
-# release: download the artifacts, create the release at the package.json
-# version, attach the installer *and* its latest*.yml manifest, then publish
-# the (draft) release - electron-updater reads the .yml, not the installer, so
-# an installer with no manifest silently never registers as an update.
+# REUSING PREBUILT BACKENDS
+# -------------------------
+# Freezing all three backends is the expensive part and only changes when
+# something under python/ changes. The "publish backends" workflow freezes
+# both platforms once and attaches per-backend archives to a
+# `backends-<python-source-key>` prerelease. By default (`backends: auto`)
+# this workflow downloads that release, verifies the checksums and skips the
+# freeze; if the release does not exist it falls back to freezing. Pass
+# `backends: build` to force the old path, or `backends: backends-...` to
+# require a specific release.
 #
-# TRIGGERS
-# --------
-# MANUAL ONLY - there is deliberately no `push:` trigger here.
+# Release assets, not workflow artifacts, are used for these bundles too:
+# they are ~2.6GB per platform, far beyond the 500MB Actions artifact quota,
+# and the per-file limit is 2GiB, so each backend is stored separately.
 #
-# This used to fire on any push to main touching something that changes the
-# *output* (the Python backends, the Electron layer, the version, packaging
-# config), on the reasoning that those are exactly the changes whose output
-# you want verified. It cost far more than that reasoning is worth: one run is
-# THREE jobs - unit tests, plus a Linux and a Windows installer - and each
-# installer job freezes all three Python backends from scratch and downloads
-# several GB. A one-line fix to a shell script in python/ is a "change to the
-# output" by that rule, and it quietly spends a Linux AND a Windows build to
-# produce installers nobody asked for.
+# WHY IT IS MANUAL (AND WHY IT NO LONGER UPLOADS ARTIFACTS)
+# --------------------------------------------------------
+# One run is expensive: a Linux and a Windows installer, and - when no prebuilt
+# backend set is reused - a full freeze of all three Python backends on each
+# platform. Automatic builds on every push spent those minutes for changes that
+# never shipped. The trigger is therefore `workflow_dispatch` (Actions ->
+# "build installers" -> Run workflow) and tag pushes (`v*`); ordinary pushes do
+# nothing.
 #
-# Nothing is lost by going manual, because this workflow builds but does not
-# publish (see the header above): releases are already a deliberate manual step
-# performed by a human from downloaded artifacts. So there was never a case
-# where waiting for a green check gated a release - the automatic run only
-# pre-built installers that the manual release step would have been happy to
-# trigger itself.
+# The previous version uploaded the installers with actions/upload-artifact.
+# Those files are ~700-800MB each, and artifact storage is a small, shared
+# quota (500MB on the free plan). The first successful build filled it, so
+# every later run failed at the upload step with "Artifact storage quota has
+# been hit" - after the installers had already been built. Release assets are
+# not counted against that quota, and they are what electron-updater actually
+# reads. So the build now attaches its output straight to a draft release:
+# nothing is stored as an artifact, and nothing is lost when a run fails.
 #
-# To build installers: Actions -> "build installers" -> Run workflow. Or from
-# a clone: gh workflow run build.yml.
+# RELEASING
+# ---------
+# Manual run, `publish` unchecked (default):
+#   builds the selected platform(s), creates/updates the draft release for the
+#   tag, uploads the installers and their latest*.yml manifests, and leaves
+#   the release as a draft. Review it on GitHub and press "Publish release".
 #
-# If automatic builds on push are ever wanted again, add a push trigger back,
-# but keep it narrow (a tag or release event is the right shape for it).
+# Manual run, `publish` checked:
+#   same, then publishes the release.
+#
+# Push a tag (`git tag v1.19.0 && git push origin v1.19.0`):
+#   builds both platforms and publishes the release automatically.
+#
+# Rerunning with the same tag replaces the assets (`gh release upload
+# --clobber`), so a failed/partial run can be fixed by running it again.
+#
+# Each platform's job uploads the installer *and* its manifest. electron-updater
+# reads latest*.yml, not the installer; an installer without a manifest is
+# never offered as an update. The workflow fails if the manifest is missing.
+#
+# COST CONTROL
+# ------------
+# Choose `platform: linux` or `platform: win` when you only need one; the
+# other job is not started at all. Concurrency cancels a second run for the
+# same ref instead of letting two full builds compete for minutes.
 name: build installers
 
 on:
-  # Manual only - see "TRIGGERS" in the header before adding a push trigger
-  # back. The paths filter that used to be here still looked expensive on
-  # paper (it excluded src/), but python/** and electron/** are exactly where
-  # one-line fixes live, and each match spent two full installer builds.
+  # Manual only for ordinary work. A tag push is a deliberate release action,
+  # not something that happens on every commit.
   workflow_dispatch:
+    inputs:
+      platform:
+        description: "Installers to build"
+        type: choice
+        options:
+          - both
+          - linux
+          - win
+        default: both
+      tag:
+        description: "Release tag (default: v<package.json version>)"
+        required: false
+        type: string
+      backends:
+        description: "Prebuilt Python backends: auto, build, or a backends-* release tag"
+        required: false
+        type: string
+        default: auto
+      publish:
+        description: "Publish the release when the build succeeds (otherwise it stays a draft)"
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
 
-# Still worth having with only workflow_dispatch: clicking "Run workflow" twice
-# is easy, and this cancels the older run for the same ref rather than letting
-# two three-backend builds compete for the same minutes.
+# One full build per ref at a time. Clicking Run twice, or pushing a tag while
+# a manual run is in flight, cancels the older run instead of spending minutes
+# on both.
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
-# Pin what the built-in GITHUB_TOKEN can do, rather than inheriting whatever
-# the repository default happens to be.
-#
-# The default GITHUB_TOKEN is scoped to this repository and needs nothing more:
-# every checkout is a plain one, since NMRGraph used to be a private submodule
-# requiring a separate credential and is now in-tree. So this block is not
-# needed for the build to work; it exists so the blast radius is explicit
-# rather than inherited from whatever the repository default happens to be.
-#
-# This workflow only ever reads and builds. It uploads artifacts (which needs
-# no repo write) and never pushes, creates releases, or touches PRs - releases
-# are a deliberate manual step, see the header. So contents:read is the whole
-# list. If a future step needs more, it should say so here rather than
-# inheriting a broader default that nobody chose on purpose.
+# Creating/updating a release and uploading assets needs write access to this
+# repository's contents. The token is the built-in GITHUB_TOKEN, scoped to this
+# repository and expiring with the run; no personal access token is required.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
+  prepare:
+    name: prepare release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      matrix: ${{ steps.meta.outputs.matrix }}
+      publish: ${{ steps.meta.outputs.publish }}
+      backends_mode: ${{ steps.meta.outputs.backends_mode }}
+      backends_tag: ${{ steps.meta.outputs.backends_tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve version, tag, platform matrix and publish mode
+        id: meta
+        env:
+          INPUT_PLATFORM: ${{ inputs.platform }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_BACKENDS: ${{ inputs.backends }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          tag="${INPUT_TAG:-}"
+          if [ "$EVENT_NAME" = "push" ]; then
+            # On a tag push the pushed tag is the source of truth. The
+            # installers embed package.json's version, so a mismatch would
+            # publish 1.18.0 assets under a v1.19.0 tag - refuse instead.
+            tag="${GITHUB_REF_NAME}"
+            if [ "$tag" != "v$version" ]; then
+              echo "ERROR: pushed tag '$tag' does not match package.json" >&2
+              echo "       version '$version' (expected 'v$version')." >&2
+              echo "       Bump package.json (and package-lock.json) first." >&2
+              exit 1
+            fi
+          fi
+          if [ -z "$tag" ]; then
+            tag="v$version"
+          fi
+          case "$tag" in
+            v*) ;;
+            *) echo "ERROR: release tag must start with 'v' (got '$tag')" >&2; exit 1 ;;
+          esac
+
+          # Build the matrix here rather than filtering inside the job: a
+          # job-level `if` cannot see `matrix.*` (it runs before expansion).
+          case "${INPUT_PLATFORM:-both}" in
+            both)
+              matrix='{"include":[{"os":"ubuntu-latest","platform":"linux"},{"os":"windows-latest","platform":"win"}]}'
+              ;;
+            linux)
+              matrix='{"include":[{"os":"ubuntu-latest","platform":"linux"}]}'
+              ;;
+            win)
+              matrix='{"include":[{"os":"windows-latest","platform":"win"}]}'
+              ;;
+            *)
+              echo "ERROR: unknown platform '${INPUT_PLATFORM}'" >&2
+              exit 1
+              ;;
+          esac
+
+          # A tag push is an explicit release action; a manual run follows the
+          # checkbox (default: leave it as a draft for review).
+          if [ "$EVENT_NAME" = "push" ]; then
+            publish=true
+          else
+            publish="${INPUT_PUBLISH:-false}"
+          fi
+
+          # Backend reuse. "auto" looks for the prerelease that matches the
+          # current python/ sources; if it isn't there, the package job falls
+          # back to freezing from source. "build" skips the lookup. Any other
+          # value is an explicit backends-* tag, and a missing/incomplete
+          # release is then an error rather than a silent rebuild.
+          case "${INPUT_BACKENDS:-auto}" in
+            build)
+              backends_mode=build
+              backends_tag=
+              ;;
+            auto)
+              backends_mode=auto
+              backends_tag="backends-$(bash scripts/backends-key.sh)"
+              ;;
+            backends-*)
+              backends_mode=tag
+              backends_tag="$INPUT_BACKENDS"
+              ;;
+            *)
+              echo "ERROR: backends must be 'auto', 'build' or a 'backends-*' tag" >&2
+              echo "       (got '${INPUT_BACKENDS}')" >&2
+              exit 1
+              ;;
+          esac
+
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "matrix=$matrix"
+            echo "publish=$publish"
+            echo "backends_mode=$backends_mode"
+            echo "backends_tag=$backends_tag"
+          } >> "$GITHUB_OUTPUT"
+          echo "version=$version tag=$tag publish=$publish"
+          echo "matrix=$matrix"
+          echo "backends_mode=$backends_mode backends_tag=$backends_tag"
+
+      - name: Create or reuse the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists; assets will be replaced"
+          else
+            # --target is ignored when the tag already exists; when it does
+            # not, this creates it at the exact commit being built.
+            gh release create "$TAG" \
+              --draft \
+              --target "$GITHUB_SHA" \
+              --title "EnlaceCraft $VERSION" \
+              --generate-notes
+          fi
+
   test:
     name: unit tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      # Plain checkout. NMRGraph used to be a private submodule needing a
-      # credential to clone; it is now ordinary files in this repo, so a
-      # checkout needs nothing beyond the default token.
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Cheap gate before the expensive matrix below: a red unit test should
-      # fail in two minutes, not after two platforms have each spent half an
-      # hour freezing Python backends.
-      - run: npm test
+      # Lint + type-check + unit tests. The installers below are expensive;
+      # a red test should fail in about a minute, not after two platforms have
+      # each frozen all three Python backends.
+      - run: npm run check
 
-      # The NMRGraph backend's own tests.
-      #
-      # Added after two silent-corruption bugs shipped in that code - equivalence
-      # grouping that did nothing on most structures, and unspecified alkene
-      # geometry blended into one prediction. Its tests existed but ran nowhere,
-      # so nothing enforced them.
-      #
-      # Worth being honest about what this does and doesn't buy: it would NOT
-      # have caught the reason 1.9.0 shipped broken, which was that those fixes
-      # were never committed (NMRGraph was a submodule, and the parent repo only
-      # recorded a pointer to it). CI on the old code passed fine. What it does
-      # buy is protection against a future regression in the committed code -
-      # and NMRGraph being in-tree now is what stops that class of mistake.
-      #
-      # Runs here rather than as its own job so a failure lands in the same
-      # two-minute gate as the JS tests. Needs only rdkit - these tests import
-      # multiplicity.py and coupling_karplus.py, neither of which pulls in torch,
-      # which is why this is a 38MB wheel rather than the multi-GB model stack.
+      # The NMRGraph backend's own tests. They import multiplicity.py and
+      # coupling_karplus.py, neither of which pulls in torch, which is why this
+      # is a 38MB wheel rather than the multi-GB model stack.
       - name: NMRGraph tests
         run: |
           python3 -m pip install --quiet --upgrade pip
           python3 -m pip install --quiet rdkit
-          # Redundant now that NMRGraph is in-tree, but cheap and worth
-          # keeping: a `discover` against a missing directory fails with a
-          # confusing "Start directory is not importable", and a test step that
-          # silently runs nothing is the same failure mode as the missing
-          # submodule, wearing a different hat.
           if [ ! -d python/NMRGraph/tests ]; then
             echo "ERROR: python/NMRGraph/tests is missing, so the backend tests" >&2
             echo "       silently did not run. Failing rather than passing" >&2
@@ -132,20 +272,38 @@ jobs:
           fi
           python3 -m unittest discover -s python/NMRGraph/tests -t python/NMRGraph
 
+  plugin:
+    name: ONLYOFFICE plugin
+    needs: [prepare, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Builds the app into the plugin, validates config.json and the archive,
+      # and writes EnlaceCraft-ONLYOFFICE.plugin. The plugin is platform
+      # independent, so it is built once even when only one installer runs.
+      - run: bash onlyoffice-plugin/build.sh
+      - name: Attach the plugin to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release upload "$TAG" onlyoffice-plugin/EnlaceCraft-ONLYOFFICE.plugin --clobber
+
   package:
     name: ${{ matrix.platform }} installer
-    needs: test
+    needs: [prepare, test]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     strategy:
       # One platform failing shouldn't cancel the other - you want to know
       # about both in one run, not discover the second problem later.
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            platform: linux
-          - os: windows-latest
-            platform: win
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
 
     env:
       # Point the Electron download cache at a workspace path so one cache
@@ -154,44 +312,18 @@ jobs:
       ELECTRON_CACHE: ${{ github.workspace }}/.cache/electron
 
     steps:
-      # A plain checkout. This used to need `submodules: recursive` plus a
-      # fine-grained PAT, because NMRGraph was a separate private repo and the
-      # default GITHUB_TOKEN cannot read it - which is why SUBMODULE_TOKEN
-      # existed at all. Inlining NMRGraph deleted all of that: no .gitmodules,
-      # no credential, no separate repo to keep in sync.
-      #
-      # The failure that credential papered over is worth remembering: a missing
-      # submodule doesn't fail clearly, it fails as "remote: Repository not
-      # found", which reads like a permissions problem in a repo that has none.
-      # Three fixes were once lost that way, shipping a broken 1.9.0.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # --- Reclaim disk before doing the heavy work -------------------
       # The Linux runner ran out of space building the AppImage (ENOSPC).
-      #
-      # The arithmetic: resources/ holds 2.6GB of frozen PyInstaller backends,
-      # and electron-builder copies all of it into release/linux-unpacked/
-      # before squashing it into the AppImage - so ~5.2GB for the backends
-      # alone, twice over. Add node_modules, the npm cache and the Electron
-      # download and that's most of a stock runner's disk before it has built
-      # anything.
-      #
-      # So delete the toolchains this build never touches - they're images for
-      # jobs we're not running: dotnet, the Android SDK, GHC, Boost, the
-      # PowerShell install. Together that's several GB and none of it is
-      # touched by freezing Python backends or building an Electron AppImage.
+      # resources/ holds ~2.6GB of frozen PyInstaller backends, and
+      # electron-builder copies all of it into release/linux-unpacked/ before
+      # squashing it into the AppImage - so ~5.2GB for the backends alone,
+      # twice over. Delete the toolchains this build never touches.
       #
       # Deliberately NOT deleting $AGENT_TOOLSDIRECTORY, which several guides
       # include and which frees more. It also holds the preinstalled Node that
-      # the setup-node step below resolves against, and a failed freeze is a
-      # long run to lose. The four toolchains are enough slack, so take the
-      # option that can't break a later step.
-      #
-      # Kept as its own step before setup-node so nothing can be deleted out
-      # from under a cache action, and it prints df either side so a future
-      # failure here is diagnosable from the log instead of mysterious.
-      #
-      # Windows runners have more room and didn't need this, hence Linux-only.
+      # setup-node resolves against, and a failed freeze is a long run to lose.
       - name: Reclaim disk space (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -209,15 +341,75 @@ jobs:
           echo "after:"
           df -h / | tail -1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ env.ELECTRON_CACHE }}
           key: electron-${{ matrix.platform }}-${{ hashFiles('package-lock.json') }}
+
+      # --- Reuse prebuilt backends when available ------------------------
+      # The "publish backends" workflow stores one archive per backend on a
+      # `backends-<python-source-key>` prerelease. Downloading those is much
+      # cheaper than freezing all three backends, and release assets are not
+      # subject to the 500MB Actions artifact quota.
+      #
+      # auto: a missing or incomplete release is not an error - fall through
+      #       to the freeze steps below.
+      # tag:  an explicitly requested release must be complete.
+      - name: Restore prebuilt backends
+        if: needs.prepare.outputs.backends_mode != 'build'
+        shell: bash
+        env:
+          MODE: ${{ needs.prepare.outputs.backends_mode }}
+          TAG: ${{ needs.prepare.outputs.backends_tag }}
+          PLATFORM: ${{ matrix.platform }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf backends
+          mkdir -p backends
+          echo "looking for $TAG ($PLATFORM archives)"
+          # Everything that can make a release unusable - missing tag, missing
+          # archive, bad checksum, truncated tar - fails inside this subshell,
+          # so the auto mode can fall back to a source freeze instead of
+          # dying halfway through a restore. An explicit tag must be usable.
+          if (
+            gh release download "$TAG" \
+              --pattern "*-${PLATFORM}-*.tar.gz" \
+              --pattern "SHA256SUMS-${PLATFORM}" \
+              --dir backends --clobber || exit 1
+            node scripts/verify-sha256sums.mjs "backends/SHA256SUMS-${PLATFORM}" backends || exit 1
+            shopt -s nullglob
+            archives=(backends/*.tar.gz)
+            if [ ${#archives[@]} -eq 0 ]; then
+              echo "no $PLATFORM archives matched in $TAG" >&2
+              exit 1
+            fi
+            for archive in "${archives[@]}"; do
+              echo "extracting $(basename "$archive")"
+              tar -C resources -xzf "$archive" || exit 1
+            done
+            # Layout check too: a present-but-incomplete bundle would package
+            # fine and then fail every request at runtime.
+            node scripts/check-backends.mjs "$([ "$PLATFORM" = "win" ] && echo win32 || echo linux)" || exit 1
+          ); then
+            echo "PREBUILT=1" >> "$GITHUB_ENV"
+          elif [ "$MODE" = "auto" ]; then
+            echo "no usable prebuilt backends at $TAG; freezing from source"
+            # The freeze scripts replace resources/<backend> themselves, so
+            # leave whatever is already there alone (a local act run may have
+            # real bundles). Only the download scratch dir is disposable.
+            rm -rf backends
+          else
+            echo "ERROR: $TAG has no complete $PLATFORM backend archives." >&2
+            echo "       Run the 'publish backends' workflow, or pass" >&2
+            echo "       backends=build to freeze from source." >&2
+            exit 1
+          fi
 
       # --- Freeze the three backends -------------------------------------
       # Each script freezes, verifies and copies into resources/. They fail the
@@ -225,20 +417,15 @@ jobs:
       # exercise a real request - which is how 1.7.1 shipped three backends
       # that couldn't start on any real user's Linux.
       - name: Freeze backends (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && env.PREBUILT != '1'
         run: |
-          # The backend source and model checkpoints must be present for the
-          # freeze to have anything to freeze. Redundant now that NMRGraph is
-          # in-tree; kept so a truncated or mis-checked-out workspace fails
-          # here with a clear message rather than deep inside Docker with a
-          # "no such file".
           test -d python/NMRGraph/src || { echo "ERROR: NMRGraph sources missing" >&2; exit 1; }
           ./python/freeze_in_container.sh
           ./python/freeze_structure3d.sh
           ./python/freeze_iupac.sh
 
       - name: Freeze backends (Windows)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && env.PREBUILT != '1'
         shell: pwsh
         run: ./python/freeze_windows.ps1
 
@@ -246,9 +433,8 @@ jobs:
 
       - name: Build Linux AppImage
         if: runner.os == 'Linux'
-        # --publish never is explicit on purpose: electron-builder will
-        # otherwise try to publish whenever it detects a CI environment, and
-        # this job has no release token.
+        # --publish never is explicit on purpose: this workflow uploads the
+        # assets itself, so electron-builder must not try to publish.
         run: npm run dist:linux -- --publish never
 
       - name: Build Windows NSIS installer
@@ -268,12 +454,6 @@ jobs:
             exit 1
           fi
           echo "found updater manifest: $manifest"
-          # List what the release will actually be assembled from. The missing
-          # blockmap went unnoticed because every file that WAS uploaded looked
-          # correct - nothing ever printed the full set, so an omission had no
-          # signature. A blockmap is a warning, not a failure: generation is
-          # best-effort per target and a release without one still updates,
-          # just by downloading in full.
           echo "release contents:"
           ls -la release/ | grep -vE '^total|^d'
           if ! compgen -G 'release/*.blockmap' >/dev/null; then
@@ -281,37 +461,44 @@ jobs:
             echo "         back to a full download. Not fatal."
           fi
 
-      # Artifacts, not a release. Download both platforms' outputs from the
-      # run summary and attach them to a release by hand.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: enlacecraft-${{ matrix.platform }}-${{ github.run_number }}
-          if-no-files-found: error
-          # Both the installer and its manifest; the .yml is the small file
-          # that's easy to forget and fatal to leave behind.
-          #
-          # The *.blockmap files matter for the same reason. electron-builder
-          # writes them next to each installer, and latest*.yml advertises
-          # them (blockMapSize), but they weren't being uploaded - so a release
-          # assembled from these artifacts shipped without them, which is how
-          # 1.8.0 lost its .exe.blockmap.
-          #
-          # electron-updater fetches <installer>.blockmap to do a DIFFERENTIAL
-          # download - only the chunks that changed, rather than the whole
-          # ~700MB file. With it missing, the update either falls back to a
-          # full re-download on every release or fails outright, and both look
-          # fine in the build logs. The yml already promises these files, so
-          # shipping them is just keeping that promise.
-          #
-          # Not an error if absent: blockmap generation is best-effort and
-          # depends on the target. error_no_files_found stays on for the
-          # installer itself, which must never be missing.
-          path: |
+      # Release assets, not workflow artifacts: the installers are ~700-800MB
+      # and artifact storage is a 500MB free-tier quota. Release assets are
+      # not charged against it, and they are what electron-updater downloads.
+      # The manifest (.yml) is small and easy to forget; it is fatal to leave
+      # behind, so it is uploaded in the same command as the installer.
+      - name: Attach installers to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(
             release/*.AppImage
             release/*.exe
             release/*.blockmap
             release/latest*.yml
             release/builder-effective-config.yaml
+          )
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "ERROR: nothing to upload; release/ is empty" >&2
+            exit 1
+          fi
+          printf 'uploading:\n'
+          printf '  %s\n' "${files[@]}"
+          gh release upload "$TAG" "${files[@]}" --clobber
 
-      # The frozen backends are ~2.5GB across the three of them and are already
-      # inside the installer, so they aren't uploaded separately.
+  publish:
+    name: publish release
+    needs: [prepare, test, plugin, package]
+    # "false" is a non-empty string, so compare instead of relying on truthiness.
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release edit "$TAG" --draft=false --latest

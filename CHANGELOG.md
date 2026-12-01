@@ -5,6 +5,89 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
+## Unreleased
+
+### ONLYOFFICE plugin
+
+- Fixed the plugin installing silently and then showing no icon at all. The
+  manifest used `"type": "visual"`, which is not a valid ONLYOFFICE plugin
+  type, and a window plugin without `buttons` has no OK/Cancel controls. It
+  now uses `"type": "window"` with explicit OK/Cancel buttons, plus a size and
+  `baseUrl`, so the plugin appears under **Plugins** and can insert a drawing.
+- The plugin SDK now also loads from `../../v1/plugins.js`, so the same
+  archive works in a Document Server install (`sdkjs-plugins/content/…`), not
+  just the desktop layout.
+- `build.sh` validates `config.json` and the finished archive, generates the
+  100/125/150/175/200% icon variants, and fails loudly on the mistakes that
+  produce "installed but nothing appears".
+- The mock harness gained the same config checks, and the README now points
+  at **Plugins → EnlaceCraft** (custom plugins never appear under **Insert**).
+
+### Dependencies
+
+- Electron 44 → 45 (Chromium 156, Node 24.22). The sandboxed preload only uses
+  `contextBridge`/`ipcRenderer`, so the removed Node shims and `Buffer` global
+  do not affect it.
+- 3Dmol.js 2.5.5 → 3.0.0. Only `createViewer` is used, so the rewritten UI and
+  `StateManager` APIs do not apply; automatic viewer cleanup on container
+  removal matches how the 3D panel already releases its WebGL context.
+- dompurify 3.5, lucide-react 1.85, Vite 8.4, Vitest 5.1.2, oxlint 1.96,
+  `@types/react` 19.3.3.
+- jsdom 30 → 31 (test-only). Its CSS serializer now writes a zero y-offset as
+  `translate(10px)` instead of `translate(10px, 0px)`; the two overlay-drag
+  tests accept both forms.
+- `npm audit fix` bumped the transitive `cross-spawn` to 7.1.2, resolving a
+  critical Windows command-injection advisory. The remaining nine moderate
+  advisories are all in build-only tooling (`electron-builder`/`minimatch`,
+  `vite-plugin-pwa`/`workbox-build`/`glob`) and have no runtime exposure; the
+  only offered fixes downgrade major versions.
+- Fixed the two React ref-during-render violations oxlint 1.95 flags (NMR
+  zoom selection and the 3D view's style mirrors), and removed an ineffective
+  dynamic `pubchem` import.
+- The 3D panel is now genuinely lazy. 3Dmol.js (612kB) and the panel's own
+  code were being pulled into `index.html`'s modulepreload list, so every
+  visitor downloaded them at startup even though the panel is opt-in. They
+  now load only when the panel is opened, and the service worker precaches
+  the app shell instead of a 2MB chunk the app did not actually need offline.
+- OpenChemLib is its own chunk. It is needed eagerly (molecule info and the
+  NMR/IR prediction buttons), and merging it into the entry pushed the entry
+  over Workbox's 2MB precache limit, which made `npm run build` fail.
+
+### Updates
+
+- The web/PWA build now shows a "new version is ready" banner when an updated
+  service worker takes control, with Reload and Later buttons. It never
+  reloads on its own, so the debounced autosave cannot be interrupted
+  mid-edit; previously a tab left open for days silently stayed on the old
+  build.
+
+### CI
+
+- Reworked the installers workflow so it is useful on demand:
+  - Manual runs (`workflow_dispatch`) can pick Linux, Windows or both, and
+    optionally publish; tag pushes (`v*`) still build and publish both.
+  - Installers and their `latest*.yml` updater manifests are attached to a
+    draft GitHub Release instead of `actions/upload-artifact`. Artifact
+    storage is a 500MB quota and each installer is ~700-800MB, which is why
+    every build after the first failed with "Artifact storage quota has been
+    hit" after the installers had already been built.
+  - A tag push whose version does not match `package.json` fails instead of
+    publishing mislabelled assets.
+  - Actions are updated to the current Node-24-compatible majors
+    (`checkout@v7`, `setup-node@v7`, `cache@v6`), and the ONLYOFFICE plugin
+    is built and attached in the same run.
+  - The test job still runs first, so a red suite fails in about a minute
+    rather than after two platforms have each frozen all three Python
+    backends.
+- Added a manual **publish backends** workflow. It freezes the Linux and
+  Windows backends once, stores one archive per backend plus a
+  `SHA256SUMS-<platform>` on a `backends-<python-source-key>` prerelease, and
+  the installer workflow (`backends: auto`, the default) downloads and
+  verifies them instead of freezing again. Release assets have no 500MB
+  artifact quota and a 2GiB per-file limit, so the ~2.6GB-per-platform set is
+  split per backend. A missing release falls back to freezing; `backends:
+  build` forces that path, and an explicit `backends-*` tag must be complete.
+
 ## 1.18.0
 
 Adds a reaction builder that draws a whole scheme from names or SMILES, a

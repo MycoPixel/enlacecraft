@@ -10,6 +10,7 @@ import { exportCdxml, importCdxml } from "../io/cdxml";
 import { exportMol, exportMolV3000, importMol } from "../io/molfile";
 import { exportSmiles } from "../io/smiles";
 import { importSmiles, detectStructureText } from "../io/smilesImport";
+import { fetchInChI } from "../io/pubchem";
 import { LIMITS, sanitizeFragment } from "../io/validate";
 import type { Annotation, Molecule } from "../types/chemistry";
 
@@ -384,8 +385,9 @@ export function useClipboard(svgRef: React.RefObject<SVGSVGElement | null>) {
       await writeClipboardText(exportSmiles(target));
     } else {
       // InChI comes from PubChem (the local tooling doesn't generate it);
-      // fails soft with the caller's status when offline.
-      const { fetchInChI } = await import("../io/pubchem");
+      // fails soft with the caller's status when offline. Imported statically:
+      // many other modules already pull pubchem.ts into the main chunk, so a
+      // dynamic import here split nothing and only produced a build warning.
       const { inchi } = await fetchInChI(exportSmiles(target));
       await writeClipboardText(inchi);
     }

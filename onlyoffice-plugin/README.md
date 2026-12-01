@@ -24,12 +24,37 @@ that and fails loudly if it ever changes.
 
 ## Install
 
-In ONLYOFFICE: **Plugins → Plugin Manager → Install from file**, pick
-`EnlaceCraft-ONLYOFFICE.plugin`. A newer build replaces an older one the same
-way.
+Build the archive first (`./build.sh`). Installing the source folder or a zip
+of the source folder will **not** work — ONLYOFFICE needs `config.json` at the
+archive root, plus the bundled `web/` app.
 
-Then: **Insert → EnlaceCraft** to draw; **OK** inserts the drawing;
-**double-click** a drawing (or right-click → Edit) to edit it again.
+1. In ONLYOFFICE: **Plugins → Plugin Manager → My plugins → Install plugin
+   manually**, pick `EnlaceCraft-ONLYOFFICE.plugin`.
+2. Fully close and reopen ONLYOFFICE (not just the document). A newer build
+   replaces an older one the same way.
+3. Open a document and go to the **Plugins** tab. EnlaceCraft appears there as
+   an icon; click it to draw.
+
+**OK** inserts the drawing; **double-click** a drawing (or right-click → Edit)
+to edit it again.
+
+> The plugin does **not** appear under **Insert**. ONLYOFFICE lists custom
+> plugins in the **Plugins** tab; the Insert menu is for built-in objects.
+
+### Troubleshooting "installed but no icon"
+
+- **Was the built `.plugin` used?** The archive must contain `config.json` at
+  its root. A zip whose first entry is `onlyoffice-plugin/` installs silently
+  and shows nothing.
+- **Restart ONLYOFFICE completely.** Installing a plugin does not add it to
+  documents that are already open.
+- **Check the version.** The plugin needs ONLYOFFICE 7.0 or newer. The modern
+  `type: "window"` field is used from 8.1; older versions fall back to the
+  legacy `isVisual`/`isModal` flags, which the config still carries.
+- **Validate the build.** `node check-config.mjs --built` (also run
+  automatically by `build.sh`) catches the failures that produce no icon: an
+  invalid variation type, missing buttons, missing icon files, or a missing
+  `web/index.html`.
 
 ## How it works
 
@@ -51,9 +76,13 @@ Then: **Insert → EnlaceCraft** to draw; **OK** inserts the drawing;
   from it.
 - The plugin GUID is unique to this project. Do not reuse another editor's
   GUID: ONLYOFFICE would treat the two plugins as the same one.
-- The ONLYOFFICE SDK is loaded from `../v1/plugins.js` (shipped by the host)
-  with the official CDN as a fallback; that fallback is the only network
-  request the wrapper can make.
+- `config.json` uses the modern `type: "window"` (ONLYOFFICE 8.1+) and still
+  carries the legacy `isVisual`/`isModal` flags for older hosts. It also
+  declares the **OK**/**Cancel** window buttons: without them the plugin window
+  opens but has no way to insert the drawing.
+- The ONLYOFFICE SDK is loaded from `../v1/plugins.js` (desktop layout),
+  then `../../v1/plugins.js` (Docs/server layout), then the official CDN. The
+  CDN is the only network request the wrapper can make.
 
 ## Testing without ONLYOFFICE
 

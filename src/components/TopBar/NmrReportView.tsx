@@ -83,8 +83,11 @@ export function NmrReportView({
   // render identical wording.
   const language = useMoleculeStore((s) => s.language);
   const current = results[selectedIsomer] ?? results[0];
-  const predictions = current?.predictions ?? [];
-  const predictionsH1 = current?.predictionsH1 ?? [];
+  // Memoized so the empty fallback is a stable reference; otherwise the
+  // shiftsByAtom memo below re-runs on every render whenever there is no
+  // result yet.
+  const predictions = useMemo(() => current?.predictions ?? [], [current]);
+  const predictionsH1 = useMemo(() => current?.predictionsH1 ?? [], [current]);
 
   // Which shift badges are drawn on the structure. The table below
   // always shows both columns regardless of this - it's just the

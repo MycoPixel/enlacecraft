@@ -470,7 +470,10 @@ function SpectrumPlot({
     setReferenceId((cur) => (cur === id ? null : cur));
   }, []);
   const svgRef = useRef<SVGSVGElement>(null);
-  const dragStartPpm = useRef<number | null>(null);
+  // State, not a ref: the selection rectangle is drawn from it during render,
+  // and reading a ref there is both fragile and a React rule violation. Both
+  // ends are updated by pointer handlers, which re-render before the release.
+  const [dragStartPpm, setDragStartPpm] = useState<number | null>(null);
   const [dragCurrentPpm, setDragCurrentPpm] = useState<number | null>(null);
   // Screen-space position the press started at, so a release that never moved
   // can be told apart from the end of a zoom drag. endDrag already discards
@@ -673,10 +676,17 @@ function SpectrumPlot({
         // marker made the caveat describe the second case wrongly.
         const marker = group.splittingUnknown ? "?" : group.isIllustrative ? "*" : "";
         const text = group.label + (showShiftValues ? ` (${group.centerPpm.toFixed(nucleus === "h1" ? 2 : 1)})` : "") + marker;
-        const x = ppmToX(group.centerPpm);
+        // Inlined rather than ppmToX/intensityToY so this memo's dependency
+        // list names the values it actually depends on (those helpers are
+        // re-created every render and close over minPpm/maxPpm and the
+        // effective intensity ceiling).
+        const x = (PLOT_WIDTH * (maxPpm - group.centerPpm)) / (maxPpm - minPpm);
         const width = text.length * LABEL_CHAR_WIDTH_PX;
-        const baseY = Math.min(intensityToY(line.intensity) - 6, AXIS_Y - 8);
-        const peakY = intensityToY(line.intensity);
+        const peakY = Math.max(
+          PLOT_PADDING_TOP,
+          AXIS_Y - ((AXIS_Y - PLOT_PADDING_TOP) * line.intensity) / effectiveMaxIntensity
+        );
+        const baseY = Math.min(peakY - 6, AXIS_Y - 8);
         return { group, text, x, width, baseY, peakY };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
@@ -696,7 +706,7 @@ function SpectrumPlot({
       const y = Math.max(LABEL_MIN_Y, item.baseY - lane * LABEL_LANE_HEIGHT_PX);
       return { ...item, lane, y };
     });
-  }, [peakGroups, minPpm, maxPpm, effectiveMaxIntensity, showShiftValues]);
+  }, [peakGroups, minPpm, maxPpm, effectiveMaxIntensity, showShiftValues, nucleus]);
 
   const resetZoom = () => {
     setVerticalZoom(1);
@@ -757,7 +767,7 @@ function SpectrumPlot({
     const ppm = clientXToPpm(e.clientX, e.clientY);
     if (ppm === null) return;
     dragPointerId.current = e.pointerId;
-    dragStartPpm.current = ppm;
+    setDragStartPpm(ppm);
     dragStartClient.current = { x: e.clientX, y: e.clientY };
     setDragCurrentPpm(ppm);
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -770,7 +780,7 @@ function SpectrumPlot({
   };
 
   const endDrag = (e?: ReactPointerEvent<SVGSVGElement>) => {
-    const start = dragStartPpm.current;
+    const start = dragStartPpm;
     const startClient = dragStartClient.current;
     if (start !== null && dragCurrentPpm !== null) {
       const lo = Math.min(start, dragCurrentPpm);
@@ -805,13 +815,13 @@ function SpectrumPlot({
     if (e && dragPointerId.current === e.pointerId) {
       e.currentTarget.releasePointerCapture?.(e.pointerId);
     }
-    dragStartPpm.current = null;
+    setDragStartPpm(null);
     dragStartClient.current = null;
     dragPointerId.current = null;
     setDragCurrentPpm(null);
   };
 
-  const isDragging = dragStartPpm.current !== null && dragCurrentPpm !== null;
+  const isDragging = dragStartPpm !== null && dragCurrentPpm !== null;
 
   /**
    * Ends the drag when a pointer is cancelled or released outside the plot.
@@ -1207,11 +1217,11 @@ function SpectrumPlot({
             );
           })}
 
-          {isDragging && dragStartPpm.current !== null && dragCurrentPpm !== null && (
+          {isDragging && dragStartPpm !== null && dragCurrentPpm !== null && (
             <rect
-              x={Math.min(ppmToX(dragStartPpm.current), ppmToX(dragCurrentPpm))}
+              x={Math.min(ppmToX(dragStartPpm), ppmToX(dragCurrentPpm))}
               y={PLOT_PADDING_TOP}
-              width={Math.abs(ppmToX(dragCurrentPpm) - ppmToX(dragStartPpm.current))}
+              width={Math.abs(ppmToX(dragCurrentPpm) - ppmToX(dragStartPpm))}
               height={AXIS_Y - PLOT_PADDING_TOP}
               className="nmr-spectrum-plot__zoom-selection"
             />

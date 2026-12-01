@@ -117,18 +117,19 @@ export default defineConfig({
         // live connection — that's a deliberate, separate runtime-caching
         // policy below, not part of the app shell.
         //
-        // The 3D-structure feature (3Dmol.js + OpenChemLib's conformer
-        // generator/force-field tables) is deliberately excluded from
-        // this list via globIgnores below — it's a secondary, optional
-        // view most sketching sessions never open, and its dependencies
-        // are large enough that forcing every offline install to carry
-        // them would be a bad trade for that. See vite.config.ts's
-        // manualChunks, which groups all of it into one stably-named
-        // chunk so it can be targeted here. It still gets fetched (and
-        // then browser-HTTP-cached) normally the first time someone
-        // opens the 3D panel while online.
+        // The 3D-structure feature (3Dmol.js and the 3D panel) is
+        // deliberately excluded from this list via globIgnores below — it's a
+        // secondary, optional view most sketching sessions never open, and
+        // 3Dmol is large enough that forcing every offline install to carry
+        // it would be a bad trade. It is still fetched (and then
+        // browser-HTTP-cached) the first time someone opens the 3D panel
+        // while online. OpenChemLib is NOT excluded: the molecule-info
+        // popover uses it, so the app shell needs it offline.
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff,woff2}"],
-        globIgnores: ["**/molecule3d-*.js"],
+        // 3Dmol and the 3D panel are optional and large; they are fetched the
+        // first time the 3D view is opened. OpenChemLib is NOT ignored: the
+        // molecule-info popover uses it, so the app shell needs it offline.
+        globIgnores: ["**/molecule3d-*.js", "**/3dmol-*.js"],
         runtimeCaching: [
           {
             // Compound-by-name/SMILES/autocomplete lookups: prefer a fresh
@@ -154,22 +155,51 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // Groups the 3D-view feature (3Dmol.js + OpenChemLib, plus the
-        // components/io modules that use them) into one stably-named
-        // chunk, kept out of the initial load for everyone who never
-        // opens the 3D panel (see App.tsx's lazy import) and out of the
-        // PWA precache list (see globIgnores above) since it's large and
-        // optional. The name has to stay predictable — globIgnores
-        // matches on it by pattern, not by content hash.
-        manualChunks(id) {
-          if (
-            id.includes("node_modules/3dmol") ||
-            id.includes("node_modules/openchemlib") ||
-            id.includes(`${path.sep}src${path.sep}components${path.sep}Molecule3D`) ||
-            id.includes(`${path.sep}src${path.sep}io${path.sep}embed3d.ts`)
-          ) {
-            return "molecule3d";
-          }
+        // 3Dmol.js is only used by the optional 3D panel, which App.tsx
+        // lazy-loads. Keep it in its own chunk so it is not fetched (or
+        // precached) until someone opens that panel.
+        //
+        // The panel's own components get a second, stably-named chunk for the
+        // same reason. OpenChemLib gets a third: it is genuinely needed at
+        // startup (the molecule-info popover and the top bar's NMR/IR
+        // prediction both import it eagerly), but it is ~1.2MB and merging it
+        // into the entry pushed the entry over Workbox's 2MB precache limit,
+        // which failed the whole build.
+        //
+        // `includeDependenciesRecursively: false` is the load-bearing part.
+        // Rolldown otherwise pulls a group's dependencies into it, so the
+        // molecule3d group would swallow OpenChemLib and 3Dmol (through
+        // embed3d.ts) and put them back on the startup path.
+        //
+        // The names have to stay predictable - globIgnores matches on them by
+        // pattern, not by content hash.
+        codeSplitting: {
+          groups: [
+            {
+              name: "3dmol",
+              test: /node_modules[\\/]3dmol[\\/]/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              // OpenChemLib is ~1.2MB and eagerly needed, so it gets its own
+              // chunk: merged into the entry it pushed index over Workbox's
+              // 2MB precache limit, which made the PWA build fail. A separate
+              // chunk is precached normally and loaded in parallel.
+              name: "openchemlib",
+              test: /node_modules[\\/]openchemlib[\\/]/,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: "molecule3d",
+              test: (id: string) =>
+                id.includes(`${path.sep}src${path.sep}components${path.sep}Molecule3D${path.sep}`) &&
+                // structureStyle.ts is imported eagerly by the store for the
+                // "default 3D style" setting; leaving it in the entry chunk
+                // avoids a static entry -> molecule3d edge.
+                !id.endsWith(`${path.sep}structureStyle.ts`),
+              includeDependenciesRecursively: false,
+            },
+          ],
         },
       },
     },

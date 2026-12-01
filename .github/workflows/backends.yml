@@ -1,0 +1,260 @@
+# Freezes the three bundled Python backends and attaches them to a
+# `backends-<key>` GitHub Release.
+#
+# WHY THIS EXISTS
+# ---------------
+# The installers workflow used to freeze all three backends on both platforms
+# on every run. That is the most expensive part of a release (a Linux
+# container build plus a Windows micromamba build), and it is identical for
+# every release until the Python sources or freeze scripts change.
+#
+# This workflow does that work once, on purpose, and stores the result where
+# the installer workflow can reuse it. The trigger is manual and the job is
+# skipped when nothing under python/ has changed.
+#
+# WHY RELEASE ASSETS
+# ------------------
+# The result is ~2.6GB per platform. Actions artifacts have a 500MB shared
+# quota (the reason the old installer workflow failed with "Artifact storage
+# quota has been hit"), and caches expire after 7 days. Release assets are not
+# metered as Actions or Packages storage on a public repository; each file only
+# has to be under 2GiB, and there is no total-size limit. So each backend is
+# uploaded as its own archive, plus a per-platform SHA256SUMS file.
+#
+# The release is marked **prerelease** on purpose. electron-updater reads
+# `releases/latest`, which excludes prereleases, so this can never be mistaken
+# for an application update.
+#
+# HOW THE INSTALLER WORKFLOW USES IT
+# ----------------------------------
+# It computes the same key with scripts/backends-key.sh and looks for
+# `backends-<key>`:
+#   - found       -> download `*-<platform>-*.tar.gz` + SHA256SUMS-<platform>,
+#                    verify, extract into resources/, skip the freeze
+#   - not found   -> freeze from source as before
+# Pass `build` as the installers' `backends` input to force the old path.
+#
+# RERUNNING
+# ---------
+# The key is a hash of every tracked file under python/. If the release
+# already exists, this workflow refuses to rebuild unless `force` is checked,
+# so a stray click does not spend another full freeze. Use `force` after a
+# partial failure, or to republish a bad archive. The key covers sources, not
+# the resolved Python/PyPI wheels; use `force` if an upstream wheel changed
+# underneath the same sources.
+name: publish backends
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Backends to freeze"
+        type: choice
+        options:
+          - both
+          - linux
+          - win
+        default: both
+      tag:
+        description: "Release tag (default: backends-<python-source-key>)"
+        required: false
+        type: string
+      force:
+        description: "Rebuild even if the release already exists"
+        type: boolean
+        default: false
+
+# A freeze is long; never cancel one because another click arrived.
+concurrency:
+  group: backends-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: prepare backends release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      key: ${{ steps.meta.outputs.key }}
+      tag: ${{ steps.meta.outputs.tag }}
+      linux: ${{ steps.meta.outputs.linux }}
+      win: ${{ steps.meta.outputs.win }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve key, tag and platforms
+        id: meta
+        env:
+          INPUT_PLATFORM: ${{ inputs.platform }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_FORCE: ${{ inputs.force }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          key=$(bash scripts/backends-key.sh)
+          tag="${INPUT_TAG:-backends-$key}"
+          case "$tag" in
+            backends-*) ;;
+            *)
+              echo "ERROR: backends tag must start with 'backends-' (got '$tag')" >&2
+              exit 1
+              ;;
+          esac
+
+          linux=false
+          win=false
+          case "${INPUT_PLATFORM:-both}" in
+            both) linux=true; win=true ;;
+            linux) linux=true ;;
+            win) win=true ;;
+            *)
+              echo "ERROR: unknown platform '${INPUT_PLATFORM}'" >&2
+              exit 1
+              ;;
+          esac
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [ "${INPUT_FORCE:-false}" != "true" ]; then
+              echo "ERROR: release '$tag' already exists for python/ key $key." >&2
+              echo "       Its assets are already reused by the installers workflow." >&2
+              echo "       Re-run with 'force' checked only if an archive is bad." >&2
+              gh release view "$tag" --json assets --jq '.assets[].name' >&2 || true
+              exit 1
+            fi
+            echo "release '$tag' exists; rebuilding because force was checked"
+          else
+            # Prerelease, never latest: electron-updater reads releases/latest
+            # and must never see a backends bundle.
+            gh release create "$tag" \
+              --prerelease \
+              --target "$GITHUB_SHA" \
+              --title "Python backends $key" \
+              --notes "Prebuilt PyInstaller backends for EnlaceCraft. Not an application release: assets are consumed by the 'build installers' workflow, and electron-updater ignores prereleases. Source key: $key (hash of tracked files under python/)." \
+              >/dev/null
+            echo "created prerelease '$tag'"
+          fi
+
+          {
+            echo "key=$key"
+            echo "tag=$tag"
+            echo "linux=$linux"
+            echo "win=$win"
+          } >> "$GITHUB_OUTPUT"
+          echo "key=$key tag=$tag linux=$linux win=$win"
+
+  linux:
+    name: linux backends
+    needs: prepare
+    if: needs.prepare.outputs.linux == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      # Same reclaim as the installer workflow: the frozen output plus the
+      # archives being written need ~5GB, and the runner's default disk is
+      # tight once the container images are pulled.
+      - name: Reclaim disk space
+        run: |
+          echo "before:"
+          df -h / | tail -1
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /usr/local/share/powershell \
+            /root/Android
+          echo "after:"
+          df -h / | tail -1
+
+      # Each script freezes, checks the glibc floor and runs a real request
+      # smoke test before copying into resources/.
+      - name: Freeze backends
+        run: |
+          set -euo pipefail
+          test -d python/NMRGraph/src || { echo "ERROR: NMRGraph sources missing" >&2; exit 1; }
+          ./python/freeze_in_container.sh
+          ./python/freeze_structure3d.sh
+          ./python/freeze_iupac.sh
+
+      - name: Package one archive per backend
+        env:
+          KEY: ${{ needs.prepare.outputs.key }}
+        run: |
+          set -euo pipefail
+          mkdir -p upload
+          for backend in nmrgraph_server structure3d_server iupac_fallback_server; do
+            if [ ! -d "resources/$backend" ]; then
+              echo "ERROR: resources/$backend is missing after the freeze" >&2
+              exit 1
+            fi
+            tar -C resources -czf "upload/$backend-linux-$KEY.tar.gz" "$backend"
+            size=$(wc -c < "upload/$backend-linux-$KEY.tar.gz")
+            if [ "$size" -gt 2147483647 ]; then
+              echo "ERROR: $backend-linux-$KEY.tar.gz is $size bytes, over" >&2
+              echo "       GitHub's 2GiB per-release-asset limit." >&2
+              exit 1
+            fi
+          done
+          node scripts/write-sha256sums.mjs upload SHA256SUMS-linux
+          ls -lh upload SHA256SUMS-linux
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" upload/* SHA256SUMS-linux --clobber
+
+  win:
+    name: windows backends
+    needs: prepare
+    if: needs.prepare.outputs.win == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      # PyInstaller cannot cross-compile, so this is the only place the
+      # Windows set can be produced without a Windows machine.
+      - name: Freeze backends
+        shell: pwsh
+        run: ./python/freeze_windows.ps1
+
+      - name: Package one archive per backend
+        shell: bash
+        env:
+          KEY: ${{ needs.prepare.outputs.key }}
+        run: |
+          set -euo pipefail
+          mkdir -p upload
+          for backend in nmrgraph_server structure3d_server iupac_fallback_server; do
+            if [ ! -d "resources/$backend" ]; then
+              echo "ERROR: resources/$backend is missing after the freeze" >&2
+              exit 1
+            fi
+            tar -C resources -czf "upload/$backend-win-$KEY.tar.gz" "$backend"
+            size=$(wc -c < "upload/$backend-win-$KEY.tar.gz")
+            if [ "$size" -gt 2147483647 ]; then
+              echo "ERROR: $backend-win-$KEY.tar.gz is $size bytes, over" >&2
+              echo "       GitHub's 2GiB per-release-asset limit." >&2
+              exit 1
+            fi
+          done
+          node scripts/write-sha256sums.mjs upload SHA256SUMS-win
+          ls -lh upload SHA256SUMS-win
+
+      - name: Upload to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" upload/* SHA256SUMS-win --clobber

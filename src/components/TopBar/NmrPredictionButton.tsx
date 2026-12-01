@@ -205,7 +205,7 @@ export function NmrPredictionButton({ variant, label, menuId }: ToolDropdownTrig
     if (!state) return;
     if (state.phase === "loading") return;
     void probeServer();
-  }, [state?.phase, probeServer]);
+  }, [state, probeServer]);
 
   const messageForError = (err: unknown): string => {
     if (err instanceof NmrPredictError) {

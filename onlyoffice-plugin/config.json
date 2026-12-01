@@ -6,8 +6,9 @@
   },
   "offered": "Paulo Castro",
   "guid": "asc.{B7C1E4A2-9D3F-4A61-8E52-6F0C2A7D914B}",
-  "version": "1.0.0",
-  "minVersion": "8.1.0",
+  "version": "1.1.0",
+  "minVersion": "7.0.0",
+  "baseUrl": "",
   "variations": [
     {
       "description": "Draw chemical structures and reactions in EnlaceCraft; press OK to put the drawing in the document; double-click it to edit again.",
@@ -29,20 +30,49 @@
       "isVisual": true,
       "isModal": false,
       "isInsideMode": false,
-      "type": "visual",
+      "type": "window",
+      "buttons": [
+        {
+          "text": "OK",
+          "primary": true,
+          "isViewer": false,
+          "textLocale": {
+            "es": "Aceptar",
+            "pt-BR": "OK"
+          }
+        },
+        {
+          "text": "Cancel",
+          "primary": false,
+          "isViewer": false,
+          "textLocale": {
+            "es": "Cancelar",
+            "pt-BR": "Cancelar"
+          }
+        }
+      ],
       "initDataType": "ole",
       "initData": "",
       "isUpdateOleOnResize": false,
-      "events": [],
+      "size": [
+        1100,
+        720
+      ],
       "icons2": [
         {
           "style": "light",
           "100%": { "normal": "resources/img/icon.png" },
+          "125%": { "normal": "resources/img/icon@1.25x.png" },
+          "150%": { "normal": "resources/img/icon@1.5x.png" },
+          "175%": { "normal": "resources/img/icon@1.75x.png" },
           "200%": { "normal": "resources/img/icon@2x.png" }
         },
         {
           "style": "dark",
           "100%": { "normal": "resources/img/icon.png" },
+          "125%": { "normal": "resources/img/icon@1.25x.png" },
+          "150%": { "normal": "resources/img/icon@1.5x.png" },
+          "175%": { "normal": "resources/img/icon@1.75x.png" },
           "200%": { "normal": "resources/img/icon@2x.png" }
         }
       ],

@@ -9,10 +9,16 @@
     #msg { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px; font: 13px sans-serif;
            background: #fdecea; color: #8a1c13; display: none; }
   </style>
-  <!-- ONLYOFFICE ships its plugin SDK beside the plugin; the CDN copy is a
-       fallback for hosts that do not, and is the only network request this
-       wrapper can make. -->
+  <!-- ONLYOFFICE ships its plugin SDK beside the plugin. Desktop installs
+       place plugins in sdkjs-plugins/<guid>/ (so ../v1/plugins.js is right);
+       Docs/server installs place them in sdkjs-plugins/content/<guid>/ (so
+       ../../v1/plugins.js is right). Try both before the CDN, which is the
+       only network request this wrapper can make. -->
   <script src="../v1/plugins.js"></script>
+  <script>
+    if (!(window.Asc && window.Asc.plugin))
+      document.write('<script src="../../v1/plugins.js"><\/script>');
+  </script>
   <script>
     if (!(window.Asc && window.Asc.plugin))
       document.write('<script src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"><\/script>');

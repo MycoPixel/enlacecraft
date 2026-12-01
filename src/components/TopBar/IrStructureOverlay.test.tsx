@@ -79,8 +79,9 @@ function windowEl(): HTMLElement | null {
 
 function offset(): { x: number; y: number } {
   const style = windowEl()!.style.transform;
-  const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(style);
-  return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 0, y: 0 };
+  // jsdom 31 serializes a zero y-offset as `translate(10px)`.
+  const m = /translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)/.exec(style);
+  return m ? { x: Number(m[1]), y: m[2] === undefined ? 0 : Number(m[2]) } : { x: 0, y: 0 };
 }
 
 function panelWidth(): number {

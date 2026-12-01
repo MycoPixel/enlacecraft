@@ -197,12 +197,17 @@ export function Molecule3DView({ onClose }: { onClose: () => void }) {
   // without waiting for the next regenerate.
   const styleRef = useRef(style);
   const colorSchemeRef = useRef(colorScheme);
-  styleRef.current = style;
-  colorSchemeRef.current = colorScheme;
   const surfaceRef = useRef(surface);
   const surfaceOpacityRef = useRef(surfaceOpacity);
-  surfaceRef.current = surface;
-  surfaceOpacityRef.current = surfaceOpacity;
+  // Updated after commit, never during render: the imperative call sites below
+  // all run from effects, timers or event handlers, so they see the value from
+  // the render that just committed.
+  useEffect(() => {
+    styleRef.current = style;
+    colorSchemeRef.current = colorScheme;
+    surfaceRef.current = surface;
+    surfaceOpacityRef.current = surfaceOpacity;
+  }, [style, colorScheme, surface, surfaceOpacity]);
   // Pending debounced surface rebuild — see refreshSurfaceSoon. Rotating a
   // bond redraws the model on every animation tick, and re-meshing the
   // surface that often would queue up dozens of async addSurface() calls.

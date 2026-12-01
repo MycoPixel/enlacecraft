@@ -74,9 +74,11 @@ function panel() {
 
 /** Current translate() offset of the panel, in pixels. */
 function offset(): { x: number; y: number } {
-  const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(panel().style.transform);
+  // jsdom 31 (cssstyle) serializes a zero y-offset as `translate(10px)`
+  // rather than `translate(10px, 0px)`, so the y part is optional here.
+  const m = /translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)/.exec(panel().style.transform);
   expect(m, `expected a translate() transform, got "${panel().style.transform}"`).toBeTruthy();
-  return { x: Number(m![1]), y: Number(m![2]) };
+  return { x: Number(m![1]), y: m![2] === undefined ? 0 : Number(m![2]) };
 }
 
 /**

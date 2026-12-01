@@ -29,6 +29,27 @@ The host-side freeze (`pyinstaller` directly) is still fine for debugging
 a build failure itself; just don't ship it. See each backend folder's
 README.md for the Windows equivalents.
 
+## Prebuilt bundles in CI
+
+The release workflow does not have to freeze these every time. The
+**publish backends** workflow (`.github/workflows/backends.yml`, manual)
+freezes both platforms once and attaches one archive per backend, plus a
+per-platform `SHA256SUMS`, to a `backends-<key>` **prerelease**. The key is
+a hash of every tracked file under `python/` (`scripts/backends-key.sh`), so
+the release is reused until the backend sources or freeze scripts change.
+
+The **build installers** workflow computes the same key and, with its
+`backends` input left at `auto`, downloads and verifies those archives
+instead of freezing. If the release does not exist it falls back to freezing
+from source. The archives are release assets, not Actions artifacts: they
+are ~2.6GB per platform and the artifact quota is 500MB. The release is
+marked prerelease so `electron-updater` (which reads `releases/latest`)
+never offers it as an app update.
+
+Because PyInstaller cannot cross-compile, a complete set needs both a Linux
+and a Windows freezer; the workflow uses GitHub's runners for both, so no
+local Windows machine is required.
+
 ### If a freeze dies at the very end with "Permission denied"
 
 On a host with SELinux in Enforcing mode (Fedora, RHEL), the freeze used to

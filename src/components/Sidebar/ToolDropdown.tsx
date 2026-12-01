@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { ToolButton } from "./ToolButton";
@@ -119,7 +119,7 @@ export function ToolDropdown({
   const isPhone = useMediaQuery("(max-width: 759px)");
   const asSheet = variant === "menu-row" && isPhone;
 
-  const reposition = () => {
+  const reposition = useCallback(() => {
     const btn = btnWrapRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
@@ -138,20 +138,20 @@ export function ToolDropdown({
     const fitsBelowTop = rect.top + estimatedHeight <= window.innerHeight - 8;
     const top = fitsBelowTop ? rect.top : Math.max(8, window.innerHeight - estimatedHeight - 8);
     setCoords({ top, left: Math.max(8, left) });
-  };
+  }, [variant]);
 
   useLayoutEffect(() => {
     if (open && !asSheet) reposition();
-  }, [open, asSheet]);
+  }, [open, asSheet, reposition]);
 
   // Re-run once the panel has actually mounted so the clamping above uses
   // its real measured size instead of the estimate (its content is
   // data-dependent — search results, an IUPAC name, an NMR prediction —
   // so the first open can't know the real width/height in advance).
+  const hasCoords = coords !== null;
   useLayoutEffect(() => {
-    if (open && !asSheet && coords) reposition();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, !!coords, asSheet]);
+    if (open && !asSheet && hasCoords) reposition();
+  }, [open, hasCoords, asSheet, reposition]);
 
   // Announce this menu as the active one; a sibling analysis panel that
   // declares a different id closes itself in response.
@@ -187,7 +187,7 @@ export function ToolDropdown({
       window.removeEventListener("resize", onReposition);
       window.removeEventListener("scroll", onReposition, true);
     };
-  }, [open, onClose]);
+  }, [open, onClose, reposition]);
 
   const close = () => {
     setOpen(false);

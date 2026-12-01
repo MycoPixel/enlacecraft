@@ -29,12 +29,44 @@ if grep -q 'src="/assets/' "$here/web/index.html"; then
   exit 1
 fi
 
+# ONLYOFFICE expects a small menu icon and, for HiDPI screens, scale variants
+# (100/125/150/175/200%). The source icon is 512x512, which works but is
+# needlessly heavy; resize it when an image tool is available and fall back to
+# the source file otherwise.
 mkdir -p "$here/resources/img"
-cp "$root/build/icon.png" "$here/resources/img/icon.png"
-cp "$root/build/icon.png" "$here/resources/img/icon@2x.png"
+resize_icon() {
+  local size="$1" dest="$2"
+  if command -v magick >/dev/null 2>&1; then
+    magick "$root/build/icon.png" -resize "${size}x${size}" "$dest"
+  elif command -v convert >/dev/null 2>&1; then
+    convert "$root/build/icon.png" -resize "${size}x${size}" "$dest"
+  elif python3 -c 'import PIL' >/dev/null 2>&1; then
+    python3 - "$root/build/icon.png" "$size" "$dest" <<'PY'
+import sys
+from PIL import Image
+src, size, dest = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+Image.open(src).convert("RGBA").resize((size, size), Image.LANCZOS).save(dest, "PNG")
+PY
+  else
+    cp "$root/build/icon.png" "$dest"
+  fi
+}
+resize_icon 32 "$here/resources/img/icon.png"
+resize_icon 40 "$here/resources/img/icon@1.25x.png"
+resize_icon 48 "$here/resources/img/icon@1.5x.png"
+resize_icon 56 "$here/resources/img/icon@1.75x.png"
+resize_icon 64 "$here/resources/img/icon@2x.png"
+
+# Validate before spending time zipping: an invalid config.json installs
+# silently and then shows nothing in ONLYOFFICE's Plugins tab.
+node "$here/check-config.mjs" --built
 
 rm -f "$out"
 cd "$here"
 zip -q -r "$out" config.json index.html bridge.js insert.js plugin.js resources web
+
+# And validate the artifact itself: ONLYOFFICE only sees the zip root, so a
+# nested top-level folder is the classic "installed but no icon" failure.
+node "$here/check-config.mjs" --built --zip "$out"
 
 echo "built $out"

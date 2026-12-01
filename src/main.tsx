@@ -4,8 +4,13 @@ import App from "./App";
 import { SharedViewer } from "./components/SharedViewer/SharedViewer";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { readShareTokenFromLocation } from "./io/shareLink";
+import { watchForServiceWorkerUpdate } from "./pwaUpdate";
 import "./styles/theme.css";
 import "./styles/app.css";
+
+// Show a "new version is ready" banner when an updated service worker takes
+// control. It never reloads on its own, so autosave is not interrupted.
+watchForServiceWorkerUpdate();
 
 // A `#view=` link is a static, read-only viewer, not an editor session:
 // mounting App would also start autosave, restore the viewer's own previous

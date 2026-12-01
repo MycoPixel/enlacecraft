@@ -44,6 +44,7 @@
     <label for="editor">Editor URL</label>
     <input id="editor" type="text" value="../web/index.html?embed">
     <button id="all">Run all checks</button>
+    <button id="config">Check config.json</button>
     <button id="new">New drawing → OK</button>
     <button id="cancel">New drawing → Cancel</button>
   </div>
@@ -64,7 +65,7 @@
         logEl = document.getElementById('log'),
         frame = document.getElementById('frame'),
         editorInput = document.getElementById('editor'),
-        buttons = ['all', 'new', 'cancel', 'clear'].map(function (id) { return document.getElementById(id); });
+        buttons = ['all', 'config', 'new', 'cancel', 'clear'].map(function (id) { return document.getElementById(id); });
 
       var run = null; // the scenario currently listening
 
@@ -176,6 +177,53 @@
         return entry && entry.params && entry.params[0];
       }
 
+      var VALID_TYPES = ['system', 'background', 'window', 'panel', 'panelRight', 'unvisible'];
+
+      /* config.json is what decides whether the plugin is listed at all, and
+         its failures are silent: an invalid `type` or a missing icon file
+         installs fine and then shows nothing. Check it here, next to the
+         runtime flow, so a broken build cannot pass the harness. */
+      async function configChecks() {
+        var cfg = null;
+        try {
+          var res = await fetch('../config.json', { cache: 'no-store' });
+          cfg = res.ok ? await res.json() : null;
+          check('config.json is present and valid JSON', !!cfg, res.ok ? '' : 'HTTP ' + res.status);
+        } catch (e) {
+          check('config.json is present and valid JSON', false, String(e && e.message || e));
+          return;
+        }
+        if (!cfg) return;
+
+        check('guid is asc.{UUID}',
+          /^asc\.\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}$/i.test(cfg.guid || ''),
+          cfg.guid);
+        var variations = Array.isArray(cfg.variations) ? cfg.variations : [];
+        check('config.json declares at least one variation', variations.length > 0);
+
+        for (var i = 0; i < variations.length; i++) {
+          var v = variations[i];
+          if (v.type !== undefined) {
+            check('variation ' + (i + 1) + ' has a valid type', VALID_TYPES.indexOf(v.type) >= 0, v.type);
+          }
+          var needsButtons = v.type === 'window' || v.type === 'panel' || v.type === 'panelRight';
+          if (needsButtons) {
+            check('variation ' + (i + 1) + ' declares OK/Cancel buttons',
+              Array.isArray(v.buttons) && v.buttons.length >= 2,
+              v.buttons ? v.buttons.map(function (b) { return b.text; }).join(', ') : 'none');
+          }
+          var icons = Array.isArray(v.icons) ? v.icons : (v.icons ? [v.icons] : []);
+          for (var j = 0; j < icons.length; j++) {
+            if (icons[j].indexOf('%') >= 0) continue;
+            var iconRes = await fetch('../' + icons[j], { cache: 'no-store' });
+            check('icon exists: ' + icons[j], iconRes.ok, iconRes.ok ? '' : 'HTTP ' + iconRes.status);
+          }
+        }
+
+        var editor = await fetch('../web/index.html', { cache: 'no-store' });
+        check('bundled editor exists (web/index.html)', editor.ok, editor.ok ? '' : 'run ./build.sh');
+      }
+
       async function runAll() {
         results.textContent = '';
         logEl.textContent = '';
@@ -183,6 +231,9 @@
         line('Editor: ' + editorInput.value.trim());
 
         try {
+          note('0. config.json');
+          await configChecks();
+
           /* 1. A new drawing goes into the document as AddOleObject with a
                 preview, the project JSON and a sane size. */
           note('1. New drawing → OK');
@@ -267,6 +318,18 @@
       }
 
       document.getElementById('all').addEventListener('click', runAll);
+      document.getElementById('config').addEventListener('click', async function () {
+        results.textContent = '';
+        logEl.textContent = '';
+        buttons.forEach(function (b) { b.disabled = true; });
+        try {
+          await configChecks();
+        } catch (e) {
+          check('the config check completed without throwing', false, String(e && e.message || e));
+        } finally {
+          buttons.forEach(function (b) { b.disabled = false; });
+        }
+      });
       document.getElementById('new').addEventListener('click', async function () {
         results.textContent = '';
         logEl.textContent = '';
