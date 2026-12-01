@@ -1,6 +1,23 @@
+# Keep nispo below 0.2.
+#
+# 0.2.0 changed smiles_to_iupac() to supervise each call in a *subprocess*
+# spawned with `sys.executable -u -c ...`. In a PyInstaller bundle
+# sys.executable is the frozen iupac_fallback_server executable, not a Python
+# interpreter, so every /name request died with
+#
+#     iupac_fallback_server: error: unrecognized arguments: -u -c ...
+#
+# which the endpoint surfaces as a 404 and the freeze smoke test (correctly)
+# treats as a build failure. The freeze scripts build this package with pip,
+# so an unpinned entry silently pulled 0.2.2 and broke both platforms.
+#
+# 0.1.7 is the last release that names in-process, and it is what the current
+# shipped bundle contains. If a newer nispo is wanted, the frozen build must
+# call smiles_to_iupac(..., timeout_seconds=None) (or bundle a real Python),
+# not just bump this pin.
 fastapi
 uvicorn[standard]
 rdkit
-nispo
+nispo==0.1.7
 py2opsin
 JPype1

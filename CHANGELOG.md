@@ -87,6 +87,17 @@ tagged with it.
   artifact quota and a 2GiB per-file limit, so the ~2.6GB-per-platform set is
   split per backend. A missing release falls back to freezing; `backends:
   build` forces that path, and an explicit `backends-*` tag must be complete.
+- The backend key is now locale-independent. `sort` was collating the file
+  list with the machine's locale, so the same commit produced
+  `backends-a7dfa66ded3a` locally and `backends-d9dbfd8e584d` on the runner;
+  the installer workflow would never have found the release. `sort` now runs
+  under `LC_ALL=C`.
+- Pinned `nispo==0.1.7` for the IUPAC backend. NISPO 0.2.0 began running each
+  naming call in a subprocess via `sys.executable -u -c ...`; in a
+  PyInstaller bundle `sys.executable` is the frozen server, so every `/name`
+  request returned 404 and the freeze smoke test failed on both platforms.
+  The Linux image now installs from `requirements.txt` too, so the two
+  platforms cannot drift apart again.
 
 ## 1.18.0
 

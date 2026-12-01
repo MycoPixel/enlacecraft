@@ -75,14 +75,16 @@ WORKDIR /src
 # JVM, so it's one of the few things here that actually carries a version
 # requirement.
 #
-# nispo and py2opsin are pure-Python (py3-none-any wheels), so pip is
-# correct for them. nispo ships its own template/resource files that it loads
-# by path rather than by import; the spec's collect_all("nispo") handles that.
+# The pure-Python packages come from requirements.txt rather than a second
+# copy of the list here. That file pins nispo to the last release that names
+# in-process: 0.2.0+ spawns `sys.executable -u -c ...`, which cannot work in a
+# PyInstaller bundle and made every /name request return 404. pip re-uses the
+# conda-installed rdkit/jpype1 because neither is version-constrained there.
 #
 # pyinstaller-hooks-contrib is required for rdkit's data files - without it
 # the frozen build fails at import time on a missing rdkit data file.
 RUN "$MICROMAMBA" create -y -n build -c conda-forge \
         python=3.12 rdkit jpype1 \
     && "$MICROMAMBA" run -n build \
-        pip install --no-cache-dir fastapi "uvicorn[standard]" nispo py2opsin \
+        pip install --no-cache-dir -r /src/requirements.txt \
             pyinstaller pyinstaller-hooks-contrib

@@ -146,6 +146,16 @@ Each one, in order:
    needs beyond a bare `pyinstaller main.py` — the OPSIN jar and
    NISPO's internal resource files, neither of which a default
    PyInstaller analysis would find on its own).
+
+> **NISPO must stay on 0.1.x here.** NISPO 0.2.0 changed
+> `smiles_to_iupac()` to run each call in a subprocess via
+> `sys.executable -u -c ...`. In a PyInstaller bundle `sys.executable` is
+> the frozen server itself, not a Python interpreter, so every `/name`
+> request came back 404 and step 4 below failed the freeze — on both
+> Linux and Windows, because the dependency was unpinned. `requirements.txt`
+> pins `nispo==0.1.7`, the last release that names in-process. Bumping it
+> requires either calling `smiles_to_iupac(..., timeout_seconds=None)` in
+> `naming.py` or shipping a real interpreter alongside the bundle.
 3. Downloads a pinned Eclipse Temurin JRE build (~50MB compressed) —
    cached in `jre-cache/` after the first run, so rebuilding the
    Python side alone doesn't re-download it every time — and copies it
