@@ -5,7 +5,13 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
-## Unreleased
+## 1.18.1
+
+Maintenance release. The ONLYOFFICE plugin now installs where it can actually
+be opened and inserts a drawing, the app moves to Electron 45 / 3Dmol 3.0 and
+loads the 3D panel only when it is opened, open tabs learn when a new web
+build is ready, and the release workflows reuse prebuilt Python backends
+instead of rebuilding them on every run.
 
 ### ONLYOFFICE plugin
 
