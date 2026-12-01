@@ -479,8 +479,14 @@ jobs:
             release/*.exe
             release/*.blockmap
             release/latest*.yml
-            release/builder-effective-config.yaml
           )
+          # Optional debug output. nullglob only drops unmatched *patterns*, so
+          # a literal path here would survive even when electron-builder did
+          # not write it, and then `gh release upload` would abort with "no
+          # matches found" before uploading anything. Add it only if present.
+          if [ -f release/builder-effective-config.yaml ]; then
+            files+=(release/builder-effective-config.yaml)
+          fi
           if [ ${#files[@]} -eq 0 ]; then
             echo "ERROR: nothing to upload; release/ is empty" >&2
             exit 1
