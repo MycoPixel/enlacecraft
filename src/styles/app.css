@@ -4292,8 +4292,8 @@ button.status-bar__constraint:hover {
 
 /* The full top-bar action strip needs about 1200px before the search box
    gets squeezed. Below this, the same actions move into the topbar__overflow
-   menu (rendered by TopBar with the matching 1024px matchMedia query). */
-@media (max-width: 1024px) {
+   menu (rendered by TopBar with the matching 1200px matchMedia query). */
+@media (max-width: 1200px) {
   .topbar {
     gap: 8px;
     padding: 0 10px;

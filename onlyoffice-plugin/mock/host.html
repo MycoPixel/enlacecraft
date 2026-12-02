@@ -70,13 +70,13 @@
         }
       });
 
-      /* bridge.js sets the frame to web/index.html?embed on DOMContentLoaded;
-         running after it lets the harness choose another build (a dev server,
-         a stale bundle) without editing plugin code. */
+      /* bridge.js sets the frame to web/index.html?embed&chrome on
+         DOMContentLoaded; running after it lets the harness choose another
+         build (a dev server, a stale bundle) without editing plugin code. */
       document.addEventListener('DOMContentLoaded', function () {
         watchMessage();
         document.getElementById('editor').src =
-          query.get('editor') || '../web/index.html?embed';
+          query.get('editor') || '../web/index.html?embed&chrome';
         post({ mock: 1, event: 'host-ready' });
       });
     })();

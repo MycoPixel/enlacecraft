@@ -355,8 +355,11 @@ one more entry to the `translations` record — every component already reads th
 
 Open the editor with `?embed` and it drops its own chrome (top bar, tabs,
 sidebar, status bar) and does not autosave or touch the host's storage. Add
-`&origin=` with the host's origin, comma-separated for more than one, so only
-that page can read or replace the drawing:
+`&chrome` to keep the editor's own UI while still answering the same
+postMessage protocol — the ONLYOFFICE plugin uses this so its toolbox is
+visible instead of relying on keyboard shortcuts. Add `&origin=` with the
+host's origin, comma-separated for more than one, so only that page can read
+or replace the drawing:
 
 ```html
 <iframe src="https://your-host/enlacecraft/?embed&origin=https://your-eln.example"

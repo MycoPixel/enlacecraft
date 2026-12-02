@@ -49,6 +49,10 @@ interface TopBarProps {
    * useClipboard's copyAs, which owns the actual logic; TopBar only routes
    * menu/palette entries to it and reports the outcome in the status line. */
   copyAs: (format: CopyAsFormat) => Promise<boolean>;
+  /** Hosted inside another app's iframe (ONLYOFFICE, an ELN). Version history
+   * and the desktop-download prompt don't apply there: autosave is off, and
+   * the user is already in a desktop editor or someone else's page. */
+  embedded?: boolean;
 }
 
 /** A plain action row in the mobile top-bar overflow menu. Nested
@@ -63,7 +67,7 @@ function OverflowRow({ icon, label, title, onClick }: { icon: React.ReactNode; l
   );
 }
 
-export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs }: TopBarProps) {
+export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs, embedded = false }: TopBarProps) {
   const molecule = useMoleculeStore((s) => s.molecule);
   const annotations = useMoleculeStore((s) => s.annotations);
   const page = useMoleculeStore((s) => s.page);
@@ -104,9 +108,9 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs }
   // The full action strip needs roughly 1200px before the search box starts
   // getting squeezed. Below this, the same actions live in the compact
   // overflow menu instead of a horizontally scrolling strip whose far end
-  // is easy to miss. Keep in sync with the `max-width: 1024px` block in
+  // is easy to miss. Keep in sync with the `max-width: 1200px` block in
   // app.css that hides `.top-actions`.
-  const compactTopBar = useMediaQuery("(max-width: 1024px)");
+  const compactTopBar = useMediaQuery("(max-width: 1200px)");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Valence-warnings popover (opened from the warning chip) — local UI
@@ -629,9 +633,11 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs }
           <Table2 size={18} />
         </ToolButton>
         <ExportMenu {...exportMenuProps} primary />
-        <ToolButton title={t("tool.versionHistory")} onClick={onOpenVersionHistory}>
-          <History size={18} />
-        </ToolButton>
+        {!embedded && (
+          <ToolButton title={t("tool.versionHistory")} onClick={onOpenVersionHistory}>
+            <History size={18} />
+          </ToolButton>
+        )}
         <Divider />
         <ViewOptionsMenu
           showHydrogens={showHydrogens}
@@ -662,7 +668,7 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs }
           <HelpCircle size={18} />
         </ToolButton>
         <ClearDrawingButton />
-        <DesktopDownloadButton />
+        {!embedded && <DesktopDownloadButton />}
       </div>
 
       {compactTopBar && (
@@ -688,7 +694,9 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs }
                 <div className="analyze-menu__divider" />
                 <OverflowRow icon={<Save size={16} />} label={t("tool.save")} onClick={() => { close(); doSaveProject(); }} />
                 <OverflowRow icon={<SaveAll size={16} />} label={t("tool.saveAs")} onClick={() => { close(); doSaveProjectAs(); }} />
-                <OverflowRow icon={<History size={16} />} label={t("tool.versionHistory")} onClick={() => { close(); onOpenVersionHistory(); }} />
+                {!embedded && (
+                  <OverflowRow icon={<History size={16} />} label={t("tool.versionHistory")} onClick={() => { close(); onOpenVersionHistory(); }} />
+                )}
                 <div className="analyze-menu__divider" />
                 <ExportMenu {...exportMenuProps} variant="menu-row" label={t("tool.export")} onDone={close} />
                 <ViewOptionsMenu
@@ -717,7 +725,7 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs }
                 <OverflowRow icon={<Languages size={16} />} label={t("tool.language")} onClick={() => { close(); toggleLanguage(); }} />
                 <OverflowRow icon={<HelpCircle size={16} />} label={t("tool.shortcuts")} onClick={() => { close(); onOpenShortcuts(); }} />
                 <ClearDrawingButton variant="menu-row" label={t("tool.clearDrawing")} onDone={close} />
-                <DesktopDownloadButton variant="menu-row" label={t("desktop.button")} onDone={close} />
+                {!embedded && <DesktopDownloadButton variant="menu-row" label={t("desktop.button")} onDone={close} />}
               </div>
             )}
           >

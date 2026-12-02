@@ -5,6 +5,27 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
+## Unreleased
+
+### ONLYOFFICE plugin
+
+- The plugin window now shows EnlaceCraft's toolbox. It was loaded with
+  `?embed`, which is the minimal host-driven canvas: no top bar, tabs,
+  sidebar, rulers or status bar, so the only way to pick a tool was to know
+  its keyboard shortcut. Embedding gained an opt-in `&chrome` flag that keeps
+  the editor's own chrome (and the postMessage bridge) while still leaving
+  autosave and version history off, and the plugin now uses
+  `web/index.html?embed&chrome`. The plugin also stops offering version
+  history and the desktop-download prompt, which do not apply inside
+  ONLYOFFICE. Plugin version is 1.1.1.
+
+### UI
+
+- The top bar switches to its compact overflow menu at 1200 px instead of
+  1024 px, matching the width the full action strip actually needs. Between
+  those widths the rightmost buttons used to be clipped, which also affected
+  the 1100 px ONLYOFFICE plugin window.
+
 ## 1.19.0
 
 Linux gains native `.deb` and `.rpm` packages, and the AppImage now works with

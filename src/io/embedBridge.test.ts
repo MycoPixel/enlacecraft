@@ -4,6 +4,7 @@ import {
   embedOriginAllowed,
   exportEmbedDocument,
   isEmbedRequest,
+  readEmbedMode,
   runEmbedCommand,
   type EmbedHost,
 } from "./embedBridge";
@@ -147,5 +148,31 @@ describe("protocol guards", () => {
     const allowed = ["https://*.eln.example"];
     expect(embedOriginAllowed(allowed, "http://labs.eln.example")).toBe(false);
     expect(embedOriginAllowed(allowed, "https://labs.eln.example:8443")).toBe(false);
+  });
+});
+
+describe("readEmbedMode", () => {
+  it("treats a plain page as a normal editing session", () => {
+    expect(readEmbedMode("")).toEqual({ embed: false, chrome: false, origins: [] });
+    expect(readEmbedMode("?tab=1")).toEqual({ embed: false, chrome: false, origins: [] });
+  });
+
+  it("drops the chrome for a bare `?embed`", () => {
+    expect(readEmbedMode("?embed")).toEqual({ embed: true, chrome: false, origins: [] });
+  });
+
+  it("keeps the editor chrome when `&chrome` accompanies `embed`", () => {
+    expect(readEmbedMode("?embed&chrome")).toEqual({ embed: true, chrome: true, origins: [] });
+  });
+
+  it("ignores `chrome` without `embed`", () => {
+    expect(readEmbedMode("?chrome")).toEqual({ embed: false, chrome: false, origins: [] });
+  });
+
+  it("parses the comma-separated origin allowlist", () => {
+    expect(readEmbedMode("?embed&origin=https://eln.example,%20https://*.lab.example").origins).toEqual([
+      "https://eln.example",
+      "https://*.lab.example",
+    ]);
   });
 });

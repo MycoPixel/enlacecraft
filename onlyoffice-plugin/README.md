@@ -59,7 +59,10 @@ to edit it again.
 ## How it works
 
 - `index.html` loads ONLYOFFICE's plugin SDK and the editor iframe
-  (`web/index.html?embed`).
+  (`web/index.html?embed&chrome`). `&chrome` keeps EnlaceCraft's own toolbox
+  (top bar, tabs, sidebar, rulers and status bar) visible while `?embed` still
+  enables the postMessage bridge; without it the plugin window would be a bare
+  canvas with only keyboard shortcuts for choosing tools.
 - `bridge.js` speaks EnlaceCraft's embedding protocol
   (`src/io/embedBridge.ts`): `{enlacecraft:1, id, op, args}` in,
   `{enlacecraft:1, id, ok, result}` out, plus `ready`/`change`/`selection`
@@ -100,4 +103,5 @@ project JSON and a size that keeps the picture's proportions and fits a
 170 mm text column; that reopening the object calls `EditOleObject` with the
 same data; and that Cancel inserts nothing. The log under the results lists
 every call the wrapper made. Point the editor URL at a dev server
-(`http://localhost:5173/?embed`) to test against source instead of `web/`.
+(`http://localhost:5173/?embed&chrome`) to test against source instead of
+`web/`.

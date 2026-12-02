@@ -42,7 +42,7 @@
 
   <div class="row">
     <label for="editor">Editor URL</label>
-    <input id="editor" type="text" value="../web/index.html?embed">
+    <input id="editor" type="text" value="../web/index.html?embed&chrome">
     <button id="all">Run all checks</button>
     <button id="config">Check config.json</button>
     <button id="new">New drawing → OK</button>
@@ -155,7 +155,7 @@
 
           run.finish = finish;
           deadline = setTimeout(finish, options.timeout || 25000);
-          frame.src = 'host.html?editor=' + encodeURIComponent(editorInput.value.trim() || '../web/index.html?embed');
+          frame.src = 'host.html?editor=' + encodeURIComponent(editorInput.value.trim() || '../web/index.html?embed&chrome');
         });
       }
 

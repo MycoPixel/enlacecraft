@@ -59,7 +59,7 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     frame = document.getElementById('editor');
-    frame.src = 'web/index.html?embed';
+    frame.src = 'web/index.html?embed&chrome';
     frame.addEventListener('load', function () {
       /* A bundle that never speaks the bridge would otherwise wait forever;
          turn "nothing happens" into a message the user can act on. */

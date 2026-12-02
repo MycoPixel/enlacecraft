@@ -10,7 +10,9 @@ import { exportRxn, exportSdf, hasExportableReaction } from "./reactionExport";
  *
  * An embedding page (an ELN, a course page, the ONLYOFFICE plugin) puts the
  * editor in an `<iframe src="...?embed&origin=https://their.site">` and sends
- * `{enlacecraft: 1, id, op, args}`. The editor answers
+ * `{enlacecraft: 1, id, op, args}`. Add `&chrome` to keep the editor's own
+ * top bar, tabs, sidebar and status bar while still using this protocol; the
+ * ONLYOFFICE plugin does that so its tool palette is visible. The editor answers
  * `{enlacecraft: 1, id, ok: true, result}` or, on failure,
  * `{enlacecraft: 1, id, ok: false, error}`. It also posts
  * `{enlacecraft: 1, event: "ready" | "change" | "selection"}` on its own.
@@ -268,4 +270,31 @@ export function embedOriginAllowed(allowed: string[], origin: string): boolean {
     if (new RegExp(pattern).test(origin)) return true;
   }
   return allowed.length === 0;
+}
+
+/** How the host asked the editor to present itself.
+ *
+ * `embed` is the integration mode: no chrome, no autosave, and the
+ * postMessage bridge. `chrome` is an opt-in extra that keeps the editor's own
+ * top bar, tabs, sidebar and status bar while still using that bridge — the
+ * ONLYOFFICE plugin wants the visible toolbox, not just shortcuts. `origins`
+ * is the parsed `origin` allowlist (see `embedOriginAllowed`). */
+export interface EmbedMode {
+  embed: boolean;
+  chrome: boolean;
+  origins: string[];
+}
+
+/** Reads the embed flags from a query string (`window.location.search`). */
+export function readEmbedMode(search: string): EmbedMode {
+  const params = new URLSearchParams(search);
+  const embed = params.has("embed");
+  const rawOrigins = params.get("origin") ?? "";
+  return {
+    embed,
+    // `chrome` only makes sense as part of embed mode; `?chrome` alone is a
+    // no-op rather than a second way to switch presentation on.
+    chrome: embed && params.has("chrome"),
+    origins: rawOrigins.split(",").map((o) => o.trim()).filter(Boolean),
+  };
 }

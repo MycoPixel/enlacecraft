@@ -8,6 +8,7 @@ import { useAutosave } from "./hooks/useAutosave";
 import { useVersionHistory } from "./hooks/useVersionHistory";
 import { useFileImport } from "./hooks/useFileImport";
 import { useEmbedBridge } from "./hooks/useEmbedBridge";
+import { readEmbedMode } from "./io/embedBridge";
 import { LIMITS } from "./io/validate";
 import { useT } from "./i18n/useT";
 import { TopBar } from "./components/TopBar/TopBar";
@@ -40,22 +41,14 @@ const Molecule3DView = lazy(() =>
 export default function App() {
   // `?embed` is the integration mode: no chrome, no autosave, and a
   // postMessage API for the page that hosts the iframe. `#view=` links use
-  // the separate read-only SharedViewer branch in main.tsx.
-  const embed = useMemo(() => {
-    try {
-      return new URLSearchParams(window.location.search).has("embed");
-    } catch {
-      return false;
-    }
-  }, []);
-  const embedOrigins = useMemo(() => {
-    try {
-      const raw = new URLSearchParams(window.location.search).get("origin") ?? "";
-      return raw.split(",").map((o) => o.trim()).filter(Boolean);
-    } catch {
-      return [];
-    }
-  }, []);
+  // the separate read-only SharedViewer branch in main.tsx. `&chrome` keeps
+  // the editor's own top bar, tabs, sidebar and status bar despite `embed`
+  // (the ONLYOFFICE plugin uses it so the toolbox is visible).
+  const { embed, chrome: embedChrome, origins: embedOrigins } = useMemo(
+    () => readEmbedMode(typeof window !== "undefined" ? window.location.search : ""),
+    []
+  );
+  const showChrome = !embed || embedChrome;
   const embedReadOnly = useMoleculeStore((s) => s.embedReadOnly);
   const theme = useMoleculeStore((s) => s.theme);
   const canvasBackground = useMoleculeStore((s) => s.canvasBackground);
@@ -707,19 +700,19 @@ export default function App() {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      {!embed && (
+      {showChrome && (
         <>
-          <TopBar svgRef={svgRef} copyAs={copyAs} onOpenShortcuts={() => setShortcutsOpen(true)} onOpenVersionHistory={() => setVersionHistoryOpen(true)} />
+          <TopBar svgRef={svgRef} copyAs={copyAs} onOpenShortcuts={() => setShortcutsOpen(true)} onOpenVersionHistory={() => setVersionHistoryOpen(true)} embedded={embed} />
           <TabBar />
         </>
       )}
       <div className="body">
-        {!embed && !isMobile && <Sidebar />}
+        {showChrome && !isMobile && <Sidebar />}
         <main className="canvas-wrap">
           <MoleculeCanvas ref={svgRef} />
-          {!embed && <Rulers />}
-          {!embed && <LiveIupacPanel />}
-          {!embed && <StatusBar />}
+          {showChrome && <Rulers />}
+          {showChrome && <LiveIupacPanel />}
+          {showChrome && <StatusBar />}
         </main>
         {show3DView && (
           <div
@@ -741,13 +734,13 @@ export default function App() {
           </div>
         )}
       </div>
-      {!embed && isMobile && <MobileToolbar />}
+      {showChrome && isMobile && <MobileToolbar />}
       <ShortcutsOverlay
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
         onReplayOnboarding={() => setOnboardingOpen(true)}
       />
-      {!embed && paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
+      {showChrome && paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
