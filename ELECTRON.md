@@ -25,13 +25,27 @@ same as `npm run dev` in a browser but in a native window.
 
 ```
 npm run dist:win     # -> release/*.exe  (NSIS installer)
-npm run dist:linux   # -> release/*.AppImage
+npm run dist:linux   # -> release/*.AppImage, *.deb, *.rpm
 npm run dist         # both, in one go
 ```
 
-Linux builds AppImage only — `electron-updater`'s auto-update support doesn't
-cover `.deb` installs, so there was no reason to keep publishing an update
-path that would silently never trigger.
+Linux ships three package formats. The AppImage is the one with in-app
+auto-update (`electron-updater` only activates when `APPIMAGE` is set); the
+`.deb` and `.rpm` are for people who prefer their distro's package manager,
+which handles upgrades itself.
+
+The AppImage also carries Gear Lever / AppImageUpdate metadata: the build
+embeds `gh-releases-zsync|MycoPixel/enlacecraft|latest|EnlaceCraft-*.AppImage.zsync`
+in its ELF `.upd_info` section and generates the matching `.zsync` file. Gear
+Lever can therefore detect and install updates itself without losing the
+desktop entry it created. The in-app updater additionally preserves the
+installed AppImage's filename, so an update does not orphan that entry either.
+
+`zsyncmake` (the `zsync` package) is needed to produce the `.zsync`. Without
+it a local build still gets the embedded update info but warns and skips the
+`.zsync`; set `RELEASE_TAG` (as the workflow does) to make that fatal for a
+release build. The `.rpm` target also needs `rpmbuild` (`rpm` on Debian/Ubuntu,
+`rpm-build` on Fedora).
 
 Each of these runs the normal web build first (`vite build`) and then wraps
 that same `dist/` output with Electron via electron-builder. Output lands in
@@ -284,12 +298,14 @@ app notice an update exists.
    ```
    npm install                              # only if package.json changed
    npm run dist:win -- --publish always     # Windows machine
-   npm run dist:linux -- --publish always   # Linux machine
+   RELEASE_TAG=v1.19.0 npm run dist:linux -- --publish always   # Linux machine
    ```
    `--publish always` is required — publishing never happens by default,
    even with `build.publish` configured, unless a CI environment is
    detected. Building both platforms under the same version number adds
-   both to the same release rather than creating two.
+   both to the same release rather than creating two. On Linux,
+   `RELEASE_TAG` makes the `.zsync` URL point at the release being built
+   (and makes a missing `zsyncmake` a hard error).
 4. **Review and publish the draft.** electron-builder creates the release as
    a draft, not public, by default. Open
    [the releases page](https://github.com/MycoPixel/enlacecraft/releases),
@@ -347,14 +363,14 @@ each freeze overwrite the other:
 
 | Platform | Files |
 |---|---|
-| Linux | `EnlaceCraft-<v>.AppImage`, `latest-linux.yml`, `*.AppImage.blockmap` |
+| Linux | `EnlaceCraft-<v>.AppImage`, `EnlaceCraft-<v>.AppImage.zsync`, `enlacecraft_<v>_amd64.deb`, `enlacecraft-<v>.x86_64.rpm`, `latest-linux.yml` |
 | Windows | `EnlaceCraft-Setup-<v>.exe`, `latest.yml`, `*.exe.blockmap` |
 
 Upload all of them to the same release. The `.yml` is what `electron-updater`
 actually reads — an installer with no matching manifest is silently never
 offered as an update, which looks exactly like "the update check doesn't
-work". The `.blockmap` enables differential downloads; without it updates
-still work, they just re-download the whole installer.
+work". The AppImage's block map is embedded inside the file, so there is no
+separate `.AppImage.blockmap`; the `.zsync` is what Gear Lever reads.
 
 ## Adding features later
 

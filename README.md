@@ -427,9 +427,9 @@ folder — it's a fully static bundle.
 
 Packaged with Electron — see `ELECTRON.md` for building installers locally and
 bundling the two Python backends (NMR prediction, GFN2-xTB 3D refinement).
-Windows (`.exe`, NSIS) and Linux (`.AppImage`) only; no macOS build, since
-producing one needs actual Mac hardware or a GitHub Actions `macos-latest`
-runner, neither currently in use.
+Windows (`.exe`, NSIS) and Linux (`.AppImage`, `.deb`, `.rpm`) only; no macOS
+build, since producing one needs actual Mac hardware or a GitHub Actions
+`macos-latest` runner, neither currently in use.
 
 **Distribution**: built installers are published as GitHub Releases on this
 same public repo (`electron-builder`'s `publish` config in `package.json`).
@@ -446,6 +446,12 @@ the app's existing unsaved-changes-on-close behavior. Publishing a new
 release is what triggers this for everyone already on an older version; see
 `ELECTRON.md`'s "Publishing a release" section for the actual steps
 (version bump, token, `--publish always`).
+
+The AppImage also works with [Gear Lever](https://github.com/mijorus/gearlever):
+it embeds `gh-releases-zsync` update information and ships a matching
+`.zsync`, so Gear Lever can update it without dropping the desktop entry it
+created. The in-app updater preserves the installed filename for the same
+reason.
 
 <br/>
 

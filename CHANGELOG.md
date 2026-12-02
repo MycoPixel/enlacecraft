@@ -5,6 +5,37 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
+## 1.19.0
+
+Linux gains native `.deb` and `.rpm` packages, and the AppImage now works with
+Gear Lever's update flow without losing the desktop entry Gear Lever created.
+
+### Linux packages
+
+- `npm run dist:linux` (and the installer workflow) now produces
+  `EnlaceCraft-<version>.AppImage`, `enlacecraft_<version>_amd64.deb` and
+  `enlacecraft-<version>.x86_64.rpm`. The `.deb`/`.rpm` are for package-manager
+  installs; the in-app updater remains AppImage-only, matching how
+  `electron-updater` activates.
+- The workflow installs `zsync` and `rpm` before building, checks that all
+  three formats (plus the `.zsync`) were produced, and uploads them as release
+  assets alongside `latest-linux.yml`.
+
+### AppImage and Gear Lever
+
+- The AppImage now embeds
+  `gh-releases-zsync|MycoPixel/enlacecraft|latest|EnlaceCraft-*.AppImage.zsync`
+  in its ELF `.upd_info` section and ships the matching `.zsync`. Gear Lever
+  (and other AppImageUpdate-compatible tools) can detect and install updates
+  from the GitHub release instead of treating the app as unmanaged.
+- The in-app updater renames the downloaded AppImage to the currently
+  installed filename before installing it. `electron-updater` otherwise moves
+  a versioned AppImage to the new version's filename and deletes the old one,
+  which breaks the desktop entry and per-path config Gear Lever stores.
+- The embedded block map is rebuilt after the update-info patch and
+  `latest-linux.yml` is written with the final sha512/size/blockMapSize, so
+  differential updates stay consistent.
+
 ## 1.18.1
 
 Maintenance release. The ONLYOFFICE plugin now installs where it can actually

@@ -9,6 +9,8 @@
 // (electron-builder generates it from the "publish" config in
 // package.json at build time), and autoUpdater throws if you call it
 // without one.
+const fs = require("node:fs");
+const path = require("node:path");
 const { app } = require("electron");
 const { autoUpdater } = require("electron-updater");
 
@@ -37,6 +39,43 @@ const status = {
 
 function getStatus() {
   return { ...status };
+}
+
+// electron-updater replaces a versioned AppImage with the *new* versioned file
+// name and deletes the old one (AppImageUpdater.doInstall). That breaks the
+// desktop entry Gear Lever created for the old path, so Gear Lever loses the
+// app after an in-app update. Renaming the downloaded file to the current
+// AppImage's basename makes electron-updater overwrite the existing file in
+// place instead, keeping both the path and Gear Lever's per-path config.
+//
+// `_file` is electron-updater's private backing field for the installerPath
+// getter. There is no public setter, so guard the whole thing and fall back to
+// electron-updater's normal behaviour if its internals ever change.
+function keepAppImageFilename() {
+  if (process.platform !== "linux" || !process.env.APPIMAGE) return;
+
+  const helper = autoUpdater.downloadedUpdateHelper;
+  const downloaded = helper && helper.file;
+  if (!downloaded) return;
+
+  const desiredName = path.basename(process.env.APPIMAGE);
+  if (path.basename(downloaded) === desiredName) return;
+
+  const target = path.join(path.dirname(downloaded), desiredName);
+  try {
+    fs.rmSync(target, { force: true });
+    try {
+      fs.renameSync(downloaded, target);
+    } catch (error) {
+      if (error.code !== "EXDEV") throw error;
+      fs.copyFileSync(downloaded, target);
+      fs.rmSync(downloaded, { force: true });
+    }
+    helper._file = target;
+    console.log(`[updater] Preserving AppImage filename ${desiredName} so desktop entries survive the update.`);
+  } catch (error) {
+    console.warn("[updater] Could not preserve the AppImage filename:", error);
+  }
 }
 
 function init() {
@@ -70,6 +109,7 @@ function init() {
   });
 
   autoUpdater.on("update-downloaded", (info) => {
+    keepAppImageFilename();
     status.state = "downloaded";
     status.version = info.version;
     status.percent = 100;

@@ -431,10 +431,22 @@ jobs:
 
       - run: npm ci
 
+      # zsyncmake writes the .zsync next to the AppImage. Gear Lever reads its
+      # SHA-1/URL headers to detect and download updates; without the asset the
+      # embedded gh-releases-zsync update info points at nothing. rpmbuild is
+      # needed by the fpm-based .rpm target.
+      - name: Install zsync and rpm tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsync rpm
+
       - name: Build Linux AppImage
         if: runner.os == 'Linux'
         # --publish never is explicit on purpose: this workflow uploads the
         # assets itself, so electron-builder must not try to publish.
+        # RELEASE_TAG makes the artifactBuildCompleted hook point the .zsync
+        # URL at this release and fail if zsyncmake is missing.
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: npm run dist:linux -- --publish never
 
       - name: Build Windows NSIS installer
@@ -460,6 +472,21 @@ jobs:
             echo "WARNING: no .blockmap produced. Differential updates will fall"
             echo "         back to a full download. Not fatal."
           fi
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            for pattern in 'release/*.AppImage.zsync' 'release/*.deb' 'release/*.rpm'; do
+              if ! compgen -G "$pattern" >/dev/null; then
+                echo "ERROR: $pattern was not produced" >&2
+                exit 1
+              fi
+            done
+            appimage=$(ls release/*.AppImage | head -1)
+            updateinfo=$("$appimage" --appimage-updateinfo)
+            expected='gh-releases-zsync|MycoPixel/enlacecraft|latest|EnlaceCraft-*.AppImage.zsync'
+            if [ "$updateinfo" != "$expected" ]; then
+              echo "ERROR: AppImage update info is '$updateinfo', expected '$expected'" >&2
+              exit 1
+            fi
+          fi
 
       # Release assets, not workflow artifacts: the installers are ~700-800MB
       # and artifact storage is a 500MB free-tier quota. Release assets are
@@ -476,6 +503,9 @@ jobs:
           shopt -s nullglob
           files=(
             release/*.AppImage
+            release/*.AppImage.zsync
+            release/*.deb
+            release/*.rpm
             release/*.exe
             release/*.blockmap
             release/latest*.yml
