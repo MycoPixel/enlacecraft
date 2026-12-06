@@ -26,6 +26,9 @@ spawned and health-checked by Electron in packaged builds — see
 and answers `{"modes": [{"wavenumber": ..., "intensity_km_mol": ...}],
 "converged": bool, "imaginary_count": int}`. A non-zero `imaginary_count`
 means the geometry isn't a true minimum, so the frequencies are suspect.
+Before reporting that, `/ir` retries the optimization from a geometry
+displaced along the imaginary mode, which clears the shallow methyl-rotor
+saddles MMFF94 starting geometries often land on (e.g. caffeine).
 
 Frontend clients live in `src/io/xtbRefine.ts` (`/embed3d/xtb`) and
 `src/io/irSpectrum.ts` (`/ir`).

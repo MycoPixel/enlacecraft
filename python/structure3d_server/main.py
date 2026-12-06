@@ -203,6 +203,124 @@ def parse_vibspectrum(text: str) -> tuple[list[IrMode], int]:
     return modes, imaginary
 
 
+# How far to move along an imaginary mode before re-optimizing, in the same
+# arbitrary units xtb's normal-mode vectors use (the printed vector is
+# normalized). A methyl rotor is the usual culprit: MMFF94 often starts with
+# the methyl eclipsed, xtb's optimizer converges *to* that saddle because the
+# gradient along the torsion is zero there, and the Hessian then reports one
+# small imaginary frequency (e.g. caffeine's N-CH3 at about -67 cm-1). Moving
+# a few tenths of an Angstrom along the mode is enough to fall into the
+# adjacent true minimum, which is only ~0.0006 Eh lower. Larger first, in case
+# the lowest attempt is still inside the saddle's basin.
+_IMAGINARY_MODE_RETRY_SCALES = (0.35, 0.75)
+
+
+def _read_xyz_symbols_coords(path: Path) -> tuple[list[str], list[tuple[float, float, float]]]:
+    """Reads the symbols and coordinates from an .xyz file (the comment line is ignored)."""
+    lines = path.read_text().splitlines()
+    n_atoms = int(lines[0].strip())
+    symbols: list[str] = []
+    coords: list[tuple[float, float, float]] = []
+    for line in lines[2 : 2 + n_atoms]:
+        parts = line.split()
+        symbols.append(parts[0])
+        coords.append((float(parts[1]), float(parts[2]), float(parts[3])))
+    if len(coords) != n_atoms:
+        raise XtbFailure("xyz output atom count did not match the .xyz header")
+    return symbols, coords
+
+
+def _parse_imaginary_mode(path: Path, n_atoms: int) -> list[tuple[float, float, float]] | None:
+    """Returns the Cartesian displacement vectors of the lowest (imaginary)
+    mode from xtb's Gaussian-style `g98.out`.
+
+    xtb writes the frequencies ascending, so the imaginary mode, when there is
+    one, is the first frequency in the first `Frequencies --` block. The
+    vectors on the `Atom AN` rows that follow are normalized and only ever
+    used here as a direction to leave a saddle, never as a physical
+    amplitude.
+
+    Returns None if the file is missing or doesn't look like the expected
+    Gaussian block -- in that case the caller keeps the original result and
+    the warning stays visible, which is better than failing the whole request
+    over a retry we only try as a courtesy.
+    """
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return None
+
+    frequency_line = None
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped.startswith("Frequencies --"):
+            continue
+        fields = stripped.split("--", 1)[1].split()
+        if not fields:
+            continue
+        try:
+            if float(fields[0]) < 0:
+                frequency_line = i
+                break
+        except ValueError:
+            continue
+    if frequency_line is None:
+        return None
+
+    header = None
+    for i in range(frequency_line + 1, len(lines)):
+        if lines[i].strip().startswith("Atom AN"):
+            header = i
+            break
+    if header is None:
+        return None
+
+    vectors: list[tuple[float, float, float]] = []
+    for line in lines[header + 1 :]:
+        parts = line.split()
+        if len(parts) < 5:
+            break
+        try:
+            int(parts[0])
+            int(parts[1])
+            vectors.append((float(parts[2]), float(parts[3]), float(parts[4])))
+        except ValueError:
+            break
+        if len(vectors) == n_atoms:
+            break
+
+    return vectors if len(vectors) == n_atoms else None
+
+
+def _displace_along_imaginary_mode(
+    workdir: Path,
+    symbols: list[str],
+    coords: list[tuple[float, float, float]],
+    vector: list[tuple[float, float, float]],
+    scale: float,
+) -> None:
+    """Writes `workdir/input.xyz` with the geometry moved along `vector`."""
+    lines = [str(len(symbols)), "EnlaceCraft geometry displaced along imaginary mode"]
+    for symbol, (x, y, z), (dx, dy, dz) in zip(symbols, coords, vector):
+        lines.append(f"{symbol} {x + scale * dx:.6f} {y + scale * dy:.6f} {z + scale * dz:.6f}")
+    (workdir / "input.xyz").write_text("\n".join(lines) + "\n")
+
+
+def _run_xtb_ohess(xtb_bin: str, workdir: Path, charge: int) -> tuple[list[IrMode], bool, int]:
+    result = run_xtb(xtb_bin, workdir, ["--gfn", "2", "--chrg", str(charge), "--ohess", "tight"])
+
+    spectrum_path = workdir / "vibspectrum"
+    if not spectrum_path.exists():
+        tail = "\n".join(result.stdout.strip().splitlines()[-15:])
+        raise XtbFailure(f"xtb did not produce a vibrational spectrum.\n{tail}")
+
+    modes, imaginary = parse_vibspectrum(spectrum_path.read_text(errors="replace"))
+    if not modes:
+        raise XtbFailure("xtb produced a vibrational spectrum with no real modes")
+
+    return modes, result.returncode == 0, imaginary
+
+
 def run_xtb_ir(xtb_bin: str, mol: Chem.Mol, charge: int) -> tuple[list[IrMode], bool, int]:
     """Optimizes `mol` then computes its numerical Hessian, returning the
     vibrational modes with IR intensities.
@@ -216,21 +334,40 @@ def run_xtb_ir(xtb_bin: str, mol: Chem.Mol, charge: int) -> tuple[list[IrMode], 
     earlier draft of this looked like it worked).
     """
     with tempfile.TemporaryDirectory(prefix="enlacecraft_ir_") as tmpdir:
-        tmpdir_path = Path(tmpdir)
-        write_xyz_from_mol(mol, tmpdir_path)
+        workdir = Path(tmpdir)
+        write_xyz_from_mol(mol, workdir)
 
-        result = run_xtb(xtb_bin, tmpdir_path, ["--gfn", "2", "--chrg", str(charge), "--ohess", "tight"])
+        modes, converged, imaginary = _run_xtb_ohess(xtb_bin, workdir, charge)
+        if imaginary == 0:
+            return modes, converged, imaginary
 
-        spectrum_path = tmpdir_path / "vibspectrum"
-        if not spectrum_path.exists():
-            tail = "\n".join(result.stdout.strip().splitlines()[-15:])
-            raise XtbFailure(f"xtb did not produce a vibrational spectrum.\n{tail}")
+        # The geometry is a saddle. Retry once or twice from a displacement
+        # along the imaginary mode's own eigenvector; if that reaches a true
+        # minimum, return it silently instead of warning about a geometry
+        # nobody ever sees. Keep whichever attempt has the fewest imaginary
+        # modes, and leave the warning alone if none improves -- a genuinely
+        # unstable structure should still say so.
+        try:
+            symbols, coords = _read_xyz_symbols_coords(workdir / "xtbopt.xyz")
+        except (OSError, ValueError, XtbFailure):
+            return modes, converged, imaginary
+        vector = _parse_imaginary_mode(workdir / "g98.out", len(coords))
+        if vector is None:
+            return modes, converged, imaginary
 
-        modes, imaginary = parse_vibspectrum(spectrum_path.read_text(errors="replace"))
-        if not modes:
-            raise XtbFailure("xtb produced a vibrational spectrum with no real modes")
+        best = (modes, converged, imaginary)
+        for scale in _IMAGINARY_MODE_RETRY_SCALES:
+            _displace_along_imaginary_mode(workdir, symbols, coords, vector, scale)
+            try:
+                retry_modes, retry_converged, retry_imaginary = _run_xtb_ohess(xtb_bin, workdir, charge)
+            except XtbFailure:
+                break
+            if retry_imaginary < best[2]:
+                best = (retry_modes, retry_converged, retry_imaginary)
+            if retry_imaginary == 0:
+                break
 
-        return modes, result.returncode == 0, imaginary
+        return best
 
 
 @app.post("/ir", response_model=IrResponse)
