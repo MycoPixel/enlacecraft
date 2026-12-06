@@ -9,6 +9,8 @@ import { ExportMenu, type ExportBackground } from "./ExportMenu";
 import { PageSetupDialog } from "./PageSetupDialog";
 import { PasteStructureDialog } from "./PasteStructureDialog";
 import { ReactionBuilderDialog } from "./ReactionBuilderDialog";
+import { PracticeCheckDialog } from "./PracticeCheckDialog";
+import { LabCalculatorDialog } from "./LabCalculatorDialog";
 import { ReagentTableDialog } from "./ReagentTableDialog";
 import { OpenShareLinkDialog } from "./OpenShareLinkDialog";
 import { ViewOptionsMenu } from "./ViewOptionsMenu";
@@ -122,6 +124,8 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs, 
   const [pasteOpen, setPasteOpen] = useState(false);
   // Reaction builder dialog (type names/SMILES into reactant/product boxes).
   const [reactionBuilderOpen, setReactionBuilderOpen] = useState(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const [labCalculatorOpen, setLabCalculatorOpen] = useState(false);
   const [reagentOpen, setReagentOpen] = useState(false);
   const [shareLinkOpen, setShareLinkOpen] = useState(false);
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
@@ -558,7 +562,10 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs, 
       </div>
 
       <CompoundSearch />
-      <AnalyzeMenu />
+      <AnalyzeMenu
+        onOpenPractice={() => setPracticeOpen(true)}
+        onOpenLabCalculator={() => setLabCalculatorOpen(true)}
+      />
 
       {hasOverValence && (
         <div className="valence-warn-wrap">
@@ -753,6 +760,8 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs, 
       )}
       {pageSetupOpen && <PageSetupDialog onClose={() => setPageSetupOpen(false)} />}
       {reagentOpen && <ReagentTableDialog onClose={() => setReagentOpen(false)} />}
+      {practiceOpen && <PracticeCheckDialog onClose={() => setPracticeOpen(false)} />}
+      {labCalculatorOpen && <LabCalculatorDialog onClose={() => setLabCalculatorOpen(false)} />}
     </header>
   );
 }

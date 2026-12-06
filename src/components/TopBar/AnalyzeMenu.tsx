@@ -1,4 +1,4 @@
-import { Box, Check, Microscope } from "lucide-react";
+import { Box, Calculator, Check, GraduationCap, Microscope } from "lucide-react";
 import { ToolDropdown } from "../Sidebar/ToolDropdown";
 import { useMoleculeStore } from "../../store/useMoleculeStore";
 import { hasIgnoredValenceAtoms } from "../../model/valence";
@@ -18,13 +18,22 @@ import { MoleculeInfoButton } from "./MoleculeInfoButton";
  * action strip). Each row still opens that analysis' own panel — the panel
  * components keep their network/loading state, and ToolDropdown's shared
  * active-menu signal makes sure only one result panel is on screen at a time.
+ * A Teaching section adds the two dialogs that don't analyze a structure but
+ * use it: practice/check and the lab calculator.
  *
  * Deliberately a menu of rows rather than a tabbed dock: the panels vary a
  * lot in size (a name is one line, an NMR report is a long table), so
  * replacing the list with the selected panel would make the menu jump around
  * and hide the other options.
  */
-export function AnalyzeMenu() {
+interface AnalyzeMenuProps {
+  /** Opens the practice/check dialog (see PracticeCheckDialog). */
+  onOpenPractice: () => void;
+  /** Opens the teaching lab calculator (see LabCalculatorDialog). */
+  onOpenLabCalculator: () => void;
+}
+
+export function AnalyzeMenu({ onOpenPractice, onOpenLabCalculator }: AnalyzeMenuProps) {
   const t = useT();
   const molecule = useMoleculeStore((s) => s.molecule);
   const show3DView = useMoleculeStore((s) => s.show3DView);
@@ -48,6 +57,24 @@ export function AnalyzeMenu() {
           <IrSpectrumButton variant="menu-row" label={t("analyze.ir")} menuId="analysis.ir" />
           <AromaticityButton variant="menu-row" label={t("analyze.aromaticity")} menuId="analysis.aromaticity" />
           <PropertiesButton variant="menu-row" label={t("analyze.properties")} menuId="analysis.properties" />
+          <div className="analyze-menu__divider" />
+          <div className="analyze-menu__section">{t("analyze.teaching")}</div>
+          <button
+            type="button"
+            className="tool-dropdown__row"
+            onClick={() => { close(); onOpenPractice(); }}
+          >
+            <span className="tool-dropdown__row-icon"><GraduationCap size={16} /></span>
+            <span className="tool-dropdown__row-label">{t("analyze.practice")}</span>
+          </button>
+          <button
+            type="button"
+            className="tool-dropdown__row"
+            onClick={() => { close(); onOpenLabCalculator(); }}
+          >
+            <span className="tool-dropdown__row-icon"><Calculator size={16} /></span>
+            <span className="tool-dropdown__row-label">{t("analyze.labCalculator")}</span>
+          </button>
           <div className="analyze-menu__divider" />
           <MoleculeInfoButton variant="menu-row" label={t("analyze.moleculeInfo")} menuId="analysis.info" />
           <button

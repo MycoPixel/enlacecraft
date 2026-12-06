@@ -4765,6 +4765,388 @@ button.status-bar__constraint:hover {
   cursor: not-allowed;
 }
 
+/* Practice & check: the exercise framing around engine/structureCompare.ts.
+   Reuses the paste dialog's chrome; the result card is the only new visual
+   language, and it is colour-coded by how far the drawing got (formula ->
+   connectivity -> stereochemistry -> correct). */
+
+.practice-dialog {
+  width: min(640px, 100%);
+  max-height: min(90vh, 720px);
+}
+
+.practice-body {
+  gap: 10px;
+}
+
+.practice-intro {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.practice-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.practice-target-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.practice-target-row .share-link-dialog__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.practice-load {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.practice-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.practice-example {
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.practice-example:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.practice-example:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.practice-or {
+  text-align: center;
+  font-size: 11px;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.practice-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  align-self: flex-start;
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.practice-secondary:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.practice-target-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--success, #1f7a33);
+  background: color-mix(in srgb, var(--success, #1f7a33) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--success, #1f7a33) 30%, transparent);
+  border-radius: 8px;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+}
+
+.practice-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.practice-checkbox input {
+  margin-top: 2px;
+}
+
+.practice-result-slot {
+  padding: 0 18px 4px;
+}
+
+.practice-result-slot:empty {
+  display: none;
+}
+
+.practice-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.practice-result strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.practice-result p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.practice-result--ok {
+  border-color: color-mix(in srgb, var(--success, #1f7a33) 45%, var(--panel-border));
+  background: color-mix(in srgb, var(--success, #1f7a33) 8%, transparent);
+  color: var(--success, #1f7a33);
+}
+
+.practice-result--warn {
+  border-color: color-mix(in srgb, var(--warning, #9a5b00) 45%, var(--panel-border));
+  background: color-mix(in srgb, var(--warning, #9a5b00) 8%, transparent);
+  color: var(--warning, #9a5b00);
+}
+
+.practice-result--bad {
+  border-color: color-mix(in srgb, var(--danger, #c62828) 45%, var(--panel-border));
+  background: color-mix(in srgb, var(--danger, #c62828) 8%, transparent);
+  color: var(--danger, #c62828);
+}
+
+.practice-result--neutral {
+  color: var(--ink-soft);
+}
+
+.practice-diff {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--ink-soft);
+}
+
+.practice-spin {
+  animation: practice-spin 0.9s linear infinite;
+}
+
+@keyframes practice-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Lab calculator: tabbed numeric forms, results in a responsive card grid. */
+
+.lab-dialog {
+  width: min(600px, 100%);
+}
+
+.lab-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 18px 0;
+  flex-shrink: 0;
+}
+
+.lab-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.lab-tab:hover {
+  background: var(--accent-soft);
+}
+
+.lab-tab--active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  font-weight: 600;
+}
+
+.lab-body {
+  gap: 12px;
+}
+
+.lab-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.lab-field__input-wrap {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--input-bg, var(--panel));
+  padding-right: 8px;
+}
+
+.lab-field__input-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.lab-field__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.lab-field__unit {
+  font-size: 11px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.lab-use-mol {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px dashed var(--panel-border);
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lab-use-mol:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.lab-use-mol:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.lab-solve {
+  display: flex;
+  gap: 6px;
+}
+
+.lab-solve__option {
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.lab-solve__option--active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.lab-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.lab-result {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  padding: 9px 11px;
+  background: var(--bg);
+}
+
+.lab-result__label {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.lab-result__value {
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-result__unit {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.lab-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.lab-disclaimer {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 480px) {
+  .lab-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .practice-target-row {
+    flex-direction: column;
+  }
+}
+
 /* Reaction builder: one row per reactant/product, plus conditions and the
    arrow-shape grid. Reuses the paste dialog's chrome (header/footer/error);
    only the form internals are specific. */

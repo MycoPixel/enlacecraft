@@ -112,6 +112,16 @@ build.
   solvents and products with equivalents, MW (taken from the drawing for
   structures added from the canvas), derived mass and volume, density or
   concentration, and product yield — one undo step per Apply, exported as CSV
+- **Practice & check**: set a target structure by name or SMILES (or capture
+  the current drawing), draw or edit the structure on the canvas, and check it.
+  The result reports the first difference in order — formula, then
+  connectivity, then stereochemistry — so the feedback points at the actual
+  mistake instead of a bare right/wrong. SMILES targets compare offline;
+  names resolve through PubChem
+- **Lab calculator**: molarity (mass ↔ moles ↔ concentration), dilution
+  (C₁V₁ = C₂V₂, solving for either final value), limiting reagent for
+  `a A + b B → products`, and percent yield, all to three significant figures.
+  The molar-mass field can be filled from the current drawing
 - Light/dark theme
 
 <br/>

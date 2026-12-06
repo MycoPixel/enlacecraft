@@ -5,6 +5,21 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
+## Unreleased
+
+### Teaching
+
+- **Practice & check** (Analyze → Practice & check): set a target by name,
+  SMILES or the current drawing, then check the canvas against it. The
+  comparison reports the first difference in order — formula, connectivity,
+  stereochemistry — and names the elements that differ, so a student sees
+  which kind of mistake they made. SMILES targets are checked offline; names
+  use PubChem. Abbreviated groups, query atoms and dative/haptic bonds are
+  reported as not comparable rather than guessed at.
+- **Lab calculator** (Analyze → Lab calculator): molarity, dilution, limiting
+  reagent and percent yield, with results to three significant figures. The
+  molar-mass field can be filled from the molecule on the canvas.
+
 ## 1.19.1
 
 Fixes a spurious IR warning for molecules such as caffeine, plus the
