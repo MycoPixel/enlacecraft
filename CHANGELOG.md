@@ -5,7 +5,18 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
-## Unreleased
+## 1.19.1
+
+Fixes a spurious IR warning for molecules such as caffeine, plus the
+unreleased toolbox and top-bar improvements below.
+
+### IR spectrum
+
+- The IR panel no longer reports an imaginary mode for caffeine and similar
+  molecules. MMFF94 starting geometries can leave methyl groups eclipsed, and
+  the xTB optimizer converges on that shallow saddle; the backend now
+  displaces the geometry along the imaginary mode and re-optimizes before
+  reporting the warning. Genuinely unstable structures still get the warning.
 
 ### ONLYOFFICE plugin
 
