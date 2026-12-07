@@ -8557,3 +8557,277 @@ button.status-bar__constraint:hover {
 .reagent-dialog__spacer {
   flex: 1;
 }
+
+/* Acid–base / pH explorer: a slider and a summary above one row per
+   recognised ionizable group. The chemistry is engine/acidBase.ts, so the
+   styling only has to make the state of each group readable at a glance. */
+
+.acidbase-dialog {
+  width: min(560px, 100%);
+}
+
+.acidbase-body {
+  gap: 12px;
+}
+
+.acidbase-intro {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.acidbase-empty {
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px dashed var(--panel-border);
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.acidbase-empty p {
+  margin: 0 0 4px;
+}
+
+.acidbase-empty p:last-child {
+  margin-bottom: 0;
+}
+
+.acidbase-note {
+  color: var(--ink-soft);
+  font-size: 11.5px;
+}
+
+.acidbase-ph {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--bg);
+}
+
+.acidbase-ph__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.acidbase-ph__label {
+  font-size: 12.5px;
+  letter-spacing: 0.2px;
+  color: var(--ink-soft);
+}
+
+.acidbase-ph__value {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.acidbase-slider {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.acidbase-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.acidbase-presets__label {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.acidbase-preset {
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.acidbase-preset:hover {
+  background: var(--accent-soft);
+}
+
+.acidbase-preset--active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.acidbase-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--panel);
+}
+
+.acidbase-charge {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.acidbase-charge__label,
+.acidbase-fixed__label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--ink-soft);
+}
+
+.acidbase-charge__value {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.acidbase-charge__value--positive {
+  color: var(--danger);
+}
+
+.acidbase-charge__value--negative {
+  color: var(--accent);
+}
+
+.acidbase-charge__value--neutral {
+  color: var(--ink);
+}
+
+.acidbase-fixed {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 1px solid var(--panel-border);
+  padding-left: 16px;
+}
+
+.acidbase-fixed__value {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.acidbase-sites {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.acidbase-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--ink-soft);
+}
+
+.acidbase-site {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: var(--ink);
+  border-radius: 9px;
+  padding: 9px 10px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.acidbase-site:hover {
+  background: var(--accent-soft);
+}
+
+.acidbase-site__tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.acidbase-site__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.acidbase-site__top,
+.acidbase-site__bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.acidbase-site__kind {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.acidbase-site__pka {
+  font-size: 11px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.acidbase-site__bar {
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--panel-border);
+  overflow: hidden;
+}
+
+.acidbase-site__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 120ms ease;
+}
+
+.acidbase-site--base .acidbase-site__bar-fill {
+  background: var(--danger, #b4453a);
+}
+
+.acidbase-site__bottom {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.acidbase-site__form {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.acidbase-caveat {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}

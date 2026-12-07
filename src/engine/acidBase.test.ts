@@ -1,0 +1,152 @@
+import { describe, expect, test } from "vitest";
+import { importSmiles } from "../io/smilesImport";
+import {
+  analyzeAcidBase,
+  evaluateAcidBase,
+  protonatedFraction,
+  type AcidBaseAnalysis,
+} from "./acidBase";
+import type { Molecule } from "../types/chemistry";
+
+const molecule = (smiles: string) => importSmiles(smiles).molecule;
+
+function okAnalysis(mol: Molecule): Extract<AcidBaseAnalysis, { status: "ok" }> {
+  const analysis = analyzeAcidBase(mol);
+  if (analysis.status !== "ok") throw new Error(`analysis was ${analysis.status}`);
+  return analysis;
+}
+
+const analysisOf = (smiles: string) => okAnalysis(molecule(smiles));
+
+function stateAt(smiles: string, pH: number) {
+  return evaluateAcidBase(analysisOf(smiles), pH);
+}
+
+describe("protonatedFraction", () => {
+  test("is 0.5 at the pKa and follows the Henderson–Hasselbalch curve", () => {
+    expect(protonatedFraction(4.5, 4.5)).toBeCloseTo(0.5, 6);
+    expect(protonatedFraction(2.5, 4.5)).toBeCloseTo(0.99, 2);
+    expect(protonatedFraction(6.5, 4.5)).toBeCloseTo(0.01, 2);
+  });
+
+  test("does not overflow far from the pKa", () => {
+    expect(protonatedFraction(-100, 4.5)).toBe(1);
+    expect(protonatedFraction(100, 4.5)).toBe(0);
+  });
+});
+
+describe("analyzeAcidBase", () => {
+  test("returns empty for an empty drawing", () => {
+    const empty = { atoms: {}, bonds: {}, hapticBonds: {} } as unknown as Molecule;
+    expect(analyzeAcidBase(empty)).toEqual({ status: "empty" });
+  });
+
+  test("recognises a carboxylic acid", () => {
+    const analysis = analysisOf("CC(=O)O");
+    expect(analysis.sites).toHaveLength(1);
+    expect(analysis.sites[0]).toMatchObject({
+      kind: "carboxylicAcid",
+      type: "acid",
+      pKa: 4.5,
+    });
+  });
+
+  test("lowers the carboxyl pKa for benzoic and α-amino acids", () => {
+    expect(analysisOf("O=C(O)c1ccccc1").sites[0].pKa).toBe(4.2);
+    expect(analysisOf("NCC(=O)O").sites.find((s) => s.kind === "carboxylicAcid")?.pKa).toBe(2.3);
+  });
+
+  test("recognises phenol, alcohol, thiol and thiophenol", () => {
+    expect(analysisOf("Oc1ccccc1").sites[0]).toMatchObject({ kind: "phenol", pKa: 10 });
+    expect(analysisOf("CCO").sites[0]).toMatchObject({ kind: "alcohol", pKa: 16 });
+    expect(analysisOf("CCS").sites[0]).toMatchObject({ kind: "thiol", pKa: 10.5 });
+    expect(analysisOf("Sc1ccccc1").sites[0]).toMatchObject({ kind: "thiophenol", pKa: 6.5 });
+  });
+
+  test("recognises aliphatic and aromatic amines", () => {
+    expect(analysisOf("CN").sites[0]).toMatchObject({ kind: "amine", type: "base", pKa: 9.8 });
+    expect(analysisOf("Nc1ccccc1").sites[0]).toMatchObject({ kind: "aniline", type: "base", pKa: 4.6 });
+    expect(analysisOf("C[NH3+]").sites[0]).toMatchObject({ kind: "amine", type: "base" });
+  });
+
+  test("recognises pyridine-like nitrogens and skips pyrrole-like ones", () => {
+    expect(analysisOf("n1ccccc1").sites[0]).toMatchObject({ kind: "pyridine", pKa: 5.2 });
+    expect(analysisOf("c1ncc[nH]1").sites[0]).toMatchObject({ kind: "imidazole", pKa: 6.0 });
+    expect(analysisOf("c1cc[nH]n1").sites[0]).toMatchObject({ kind: "pyrazole", pKa: 2.5 });
+    expect(analysisOf("c1cc[nH]c1").sites).toHaveLength(0);
+  });
+
+  test("recognises diazines and triazines", () => {
+    const pyrimidine = analysisOf("n1ccncc1");
+    expect(pyrimidine.sites).toHaveLength(2);
+    expect(pyrimidine.sites.every((s) => s.kind === "diazine" && s.pKa === 1.5)).toBe(true);
+    expect(analysisOf("n1cncnc1").sites.every((s) => s.kind === "triazine")).toBe(true);
+  });
+
+  test("does not treat an amide nitrogen as a base", () => {
+    expect(analysisOf("CC(=O)N").sites).toHaveLength(0);
+  });
+
+  test("treats a quaternary ammonium as a fixed charge, not a site", () => {
+    const analysis = analysisOf("C[N+](C)(C)C");
+    expect(analysis.sites).toHaveLength(0);
+    expect(analysis.fixedCharge).toBe(1);
+  });
+
+  test("recognises phosphate and sulfuric acid as polyprotic acids", () => {
+    const phosphate = analysisOf("OP(=O)(O)O");
+    expect(phosphate.sites).toHaveLength(3);
+    expect(phosphate.sites.map((s) => s.pKa)).toEqual([2.15, 7.2, 12.35]);
+    expect(phosphate.sites.every((s) => s.kind === "phosphate")).toBe(true);
+
+    const sulfuric = analysisOf("OS(=O)(=O)O");
+    expect(sulfuric.sites.map((s) => s.pKa)).toEqual([-3, 1.99]);
+    expect(sulfuric.sites.every((s) => s.kind === "sulfuricAcid")).toBe(true);
+
+    expect(analysisOf("CS(=O)(=O)O").sites[0]).toMatchObject({ kind: "sulfonicAcid", pKa: -1 });
+  });
+
+  test("keeps sodium as a fixed counter-charge", () => {
+    const analysis = analysisOf("CC(=O)[O-].[Na+]");
+    expect(analysis.fixedCharge).toBe(1);
+    expect(analysis.sites).toHaveLength(1);
+  });
+
+  test("does not treat N-alkylpyridinium as ionizable", () => {
+    const analysis = analysisOf("C[n+]1ccccc1");
+    expect(analysis.sites).toHaveLength(0);
+    expect(analysis.fixedCharge).toBe(1);
+  });
+});
+
+describe("evaluateAcidBase", () => {
+  test("acetic acid is essentially fully deprotonated at pH 7", () => {
+    const state = stateAt("CC(=O)O", 7);
+    expect(state.sites[0].fractionDeprotonated).toBeGreaterThan(0.99);
+    expect(state.netCharge).toBeCloseTo(-1, 2);
+  });
+
+  test("glycine is close to its zwitterion at pH 7", () => {
+    const state = stateAt("NCC(=O)O", 7);
+    expect(state.netCharge).toBeCloseTo(0, 1);
+    expect(state.sites.map((s) => s.type).sort()).toEqual(["acid", "base"]);
+  });
+
+  test("methylamine is protonated at acidic pH and neutral at basic pH", () => {
+    expect(stateAt("CN", 2).netCharge).toBeCloseTo(1, 2);
+    expect(stateAt("CN", 14).netCharge).toBeLessThan(0.001);
+  });
+
+  test("phosphate averages about −1.6 at blood pH", () => {
+    expect(stateAt("OP(=O)(O)O", 7.4).netCharge).toBeCloseTo(-1.61, 1);
+  });
+
+  test("sodium acetate is neutral at pH 7 because of the counter-ion", () => {
+    expect(stateAt("CC(=O)[O-].[Na+]", 7).netCharge).toBeCloseTo(0, 2);
+  });
+
+  test("amide and pyrrole drawings report no ionizable sites", () => {
+    expect(stateAt("CC(=O)N", 7).sites).toHaveLength(0);
+    expect(stateAt("c1cc[nH]c1", 7).sites).toHaveLength(0);
+  });
+});

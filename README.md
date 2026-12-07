@@ -127,6 +127,12 @@ build.
   vs. drawn angles, AXₙEₘ notation, and the polarity of each bond. Counts are
   derived from connectivity, implicit hydrogens and formal charges; clicking
   an atom in the list selects it on the canvas
+- **Acid–base / pH**: a pH slider over the drawing's recognised ionizable
+  groups. Each group (carboxylic/sulfonic/sulfuric/phosphoric acids, phenols,
+  alcohols, thiols, amines and aromatic nitrogen heterocycles) shows its
+  typical pKa, protonated/deprotonated fraction and dominant form, while a
+  summary reports the molecule's average net charge. Sites are treated
+  independently and the drawing is never rewritten
 - Light/dark theme
 
 <br/>

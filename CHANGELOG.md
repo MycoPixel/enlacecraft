@@ -28,6 +28,16 @@ tagged with it.
   H atoms; clicking a row selects that atom on the canvas. Transition
   metals, abbreviations, radicals and dative/haptic bonds are reported as not
   covered instead of guessed at.
+- **Acid–base / pH** (Analyze → Acid–base / pH): a pH slider over every
+  recognised ionizable group in the drawing. Carboxylic, sulfonic, sulfuric
+  and phosphoric acids, phenols, alcohols, thiols, amines and aromatic
+  nitrogen heterocycles are perceived from connectivity, with a typical pKa
+  for each. Rows show the protonated/deprotonated fraction, the dominant form
+  and a charge bar; the summary gives the molecule's average net charge, and
+  fixed charges such as quaternary ammoniums or counter-ions are kept separate.
+  Sites are treated independently, the drawing is not rewritten, and groups
+  such as amides and pyrrole nitrogens are deliberately excluded rather than
+  assigned a made-up pKa.
 
 ## 1.19.1
 
