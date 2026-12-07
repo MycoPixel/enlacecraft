@@ -126,7 +126,19 @@ build.
   pairs, electron-domain geometry, molecular geometry, hybridization, ideal
   vs. drawn angles, AXₙEₘ notation, and the polarity of each bond. Counts are
   derived from connectivity, implicit hydrogens and formal charges; clicking
-  an atom in the list selects it on the canvas
+  an atom in the list selects it on the canvas. A live preview draws the
+  molecule being analysed. When the canvas holds several molecules, a picker
+  scopes the panel to one at a time
+- **Acid–base / pH**: a pH slider over the drawing's recognised ionizable
+  groups. Each group (carboxylic/sulfonic/sulfuric/phosphoric acids, phenols,
+  alcohols, thiols, amines and aromatic nitrogen heterocycles) shows its
+  typical pKa, protonated/deprotonated fraction and dominant form, while a
+  summary reports the molecule's average net charge. A live structure preview
+  draws the most abundant form at the current pH — for an amino acid this
+  steps through cation → zwitterion → anion — without changing the canvas.
+  Only one connected molecule is analysed at a time; when the drawing holds
+  several, a picker switches between them. Sites are treated independently
+  and the drawing is never rewritten
 - **Acid–base / pH**: a pH slider over the drawing's recognised ionizable
   groups. Each group (carboxylic/sulfonic/sulfuric/phosphoric acids, phenols,
   alcohols, thiols, amines and aromatic nitrogen heterocycles) shows its

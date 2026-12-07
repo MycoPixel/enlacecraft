@@ -10,6 +10,9 @@ import {
   type EvaluatedAcidBaseSite,
 } from "../../engine/acidBase";
 import { moleculeToSvg } from "../../io/structureSvg";
+import { useMoleculeScope } from "../../hooks/useMoleculeScope";
+import { MoleculeScopePicker } from "../common/MoleculeScopePicker";
+import { StructurePreview } from "../common/StructurePreview";
 
 interface AcidBaseDialogProps {
   onClose: () => void;
@@ -45,17 +48,21 @@ function chargeTone(value: number): string {
  */
 export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
   const t = useT();
-  const molecule = useMoleculeStore((s) => s.molecule);
   const setSelected = useMoleculeStore((s) => s.setSelected);
+  const { scopes, scope, index: scopeIndex, choose: chooseScope } = useMoleculeScope();
+  const molecule = scope?.molecule ?? null;
   const [pH, setPH] = useState(7.4);
 
-  const analysis = useMemo(() => analyzeAcidBase(molecule), [molecule]);
+  const analysis = useMemo(
+    () => (molecule ? analyzeAcidBase(molecule) : { status: "empty" as const }),
+    [molecule],
+  );
   const state = useMemo(
     () => (analysis.status === "ok" ? evaluateAcidBase(analysis, pH) : null),
     [analysis, pH],
   );
   const previewSvg = useMemo(
-    () => (state ? moleculeToSvg(protonationStateAt(molecule, state)) : null),
+    () => (molecule && state ? moleculeToSvg(protonationStateAt(molecule, state)) : null),
     [molecule, state],
   );
   // A zwitterion is the teaching headline for amino acids: one group has
@@ -70,7 +77,7 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
   // stereo and VSEPR panels. Not an IUPAC locant.
   const atomIndex = useMemo(() => {
     const map = new Map<string, number>();
-    Object.keys(molecule.atoms).forEach((id, i) => map.set(id, i + 1));
+    Object.keys(molecule?.atoms ?? {}).forEach((id, i) => map.set(id, i + 1));
     return map;
   }, [molecule]);
 
@@ -103,6 +110,8 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
 
         <div className="paste-dialog__body acidbase-body">
           <p className="acidbase-intro">{t("acidBase.intro")}</p>
+
+          <MoleculeScopePicker scopes={scopes} activeIndex={scopeIndex} onChoose={chooseScope} />
 
           {analysis.status === "empty" && <p className="acidbase-empty">{t("acidBase.empty")}</p>}
 
@@ -153,26 +162,13 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
                 )}
               </div>
 
-              <div className="acidbase-preview">
-                <div className="acidbase-preview__head">
-                  <span className="acidbase-preview__title">
-                    {t("acidBase.previewCaption", { pH: pH.toFixed(1) })}
-                  </span>
-                  {isZwitterion && (
-                    <span className="acidbase-preview__badge">{t("acidBase.zwitterion")}</span>
-                  )}
-                </div>
-                {previewSvg ? (
-                  <div
-                    className="acidbase-preview__canvas"
-                    role="img"
-                    aria-label={t("acidBase.previewAlt", { pH: pH.toFixed(1) })}
-                    dangerouslySetInnerHTML={{ __html: previewSvg }}
-                  />
-                ) : (
-                  <p className="acidbase-preview__note">{t("acidBase.previewUnavailable")}</p>
-                )}
-              </div>
+              <StructurePreview
+                title={t("acidBase.previewCaption", { pH: pH.toFixed(1) })}
+                alt={t("acidBase.previewAlt", { pH: pH.toFixed(1) })}
+                svg={previewSvg}
+                unavailable={t("acidBase.previewUnavailable")}
+                badge={isZwitterion ? t("acidBase.zwitterion") : null}
+              />
 
               {state.sites.length === 0 ? (
                 <div className="acidbase-empty">
@@ -186,7 +182,7 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
                     const chargedFraction =
                       site.type === "acid" ? site.fractionDeprotonated : site.fractionProtonated;
                     const percent = Math.round(chargedFraction * 100);
-                    const tag = `${molecule.atoms[site.atomId]?.element ?? "?"}${atomIndex.get(site.atomId) ?? ""}`;
+                    const tag = `${molecule?.atoms[site.atomId]?.element ?? "?"}${atomIndex.get(site.atomId) ?? ""}`;
                     return (
                       <button
                         key={site.id}

@@ -7,6 +7,10 @@ import {
   analyzeVsepr,
   type VseprCenter,
 } from "../../engine/vsepr";
+import { moleculeToSvg } from "../../io/structureSvg";
+import { useMoleculeScope } from "../../hooks/useMoleculeScope";
+import { MoleculeScopePicker } from "../common/MoleculeScopePicker";
+import { StructurePreview } from "../common/StructurePreview";
 import type { BondOrder } from "../../types/chemistry";
 
 interface VseprDialogProps {
@@ -48,11 +52,16 @@ function drawnAngleText(center: VseprCenter): string {
  */
 export function VseprDialog({ onClose }: VseprDialogProps) {
   const t = useT();
-  const molecule = useMoleculeStore((s) => s.molecule);
   const setSelected = useMoleculeStore((s) => s.setSelected);
+  const { scopes, scope, index: scopeIndex, choose: chooseScope } = useMoleculeScope();
+  const molecule = scope?.molecule ?? null;
 
-  const analysis = useMemo(() => analyzeVsepr(molecule), [molecule]);
+  const analysis = useMemo(
+    () => (molecule ? analyzeVsepr(molecule) : { status: "empty" as const }),
+    [molecule],
+  );
   const centers = analysis.status === "ok" ? analysis.centers : [];
+  const previewSvg = useMemo(() => (molecule ? moleculeToSvg(molecule) : null), [molecule]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -68,7 +77,7 @@ export function VseprDialog({ onClose }: VseprDialogProps) {
   // section uses. It is not an IUPAC locant and isn't presented as one.
   const atomIndex = useMemo(() => {
     const map = new Map<string, number>();
-    Object.keys(molecule.atoms).forEach((id, i) => map.set(id, i + 1));
+    Object.keys(molecule?.atoms ?? {}).forEach((id, i) => map.set(id, i + 1));
     return map;
   }, [molecule]);
 
@@ -107,6 +116,17 @@ export function VseprDialog({ onClose }: VseprDialogProps) {
 
         <div className="paste-dialog__body vsepr-body">
           <p className="vsepr-intro">{t("vsepr.intro")}</p>
+
+          <MoleculeScopePicker scopes={scopes} activeIndex={scopeIndex} onChoose={chooseScope} />
+
+          {molecule && (
+            <StructurePreview
+              title={t("vsepr.previewCaption")}
+              alt={t("vsepr.previewAlt")}
+              svg={previewSvg}
+              unavailable={t("vsepr.previewUnavailable")}
+            />
+          )}
 
           {analysis.status === "empty" && <p className="vsepr-empty">{t("vsepr.empty")}</p>}
           {analysis.status === "unavailable" && (

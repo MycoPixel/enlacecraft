@@ -5166,6 +5166,71 @@ button.status-bar__constraint:hover {
   color: var(--ink-soft);
 }
 
+/* Which connected molecule a teaching panel is describing. Hidden for the
+   common single-molecule drawing; only shown when the canvas holds several. */
+.molecule-scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.molecule-scope__label {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  color: var(--ink-soft);
+}
+
+.molecule-scope__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.molecule-scope__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 3px 10px 3px 4px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.molecule-scope__tab:hover {
+  background: var(--accent-soft);
+}
+
+.molecule-scope__tab--active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.molecule-scope__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--panel-border);
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.molecule-scope__tab--active .molecule-scope__number {
+  background: var(--accent);
+  color: var(--panel);
+}
+
 .vsepr-empty {
   margin: 0;
   padding: 14px 12px;
@@ -8721,7 +8786,7 @@ button.status-bar__constraint:hover {
   color: var(--ink);
 }
 
-.acidbase-preview {
+.structure-preview {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -8731,14 +8796,14 @@ button.status-bar__constraint:hover {
   background: var(--panel);
 }
 
-.acidbase-preview__head {
+.structure-preview__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
 
-.acidbase-preview__title {
+.structure-preview__title {
   font-size: 10.5px;
   font-weight: 600;
   text-transform: uppercase;
@@ -8746,7 +8811,7 @@ button.status-bar__constraint:hover {
   color: var(--ink-soft);
 }
 
-.acidbase-preview__badge {
+.structure-preview__badge {
   border: 1px solid var(--accent);
   border-radius: 999px;
   padding: 1px 8px;
@@ -8756,7 +8821,7 @@ button.status-bar__constraint:hover {
   white-space: nowrap;
 }
 
-.acidbase-preview__canvas {
+.structure-preview__canvas {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8764,7 +8829,7 @@ button.status-bar__constraint:hover {
   overflow: hidden;
 }
 
-.acidbase-preview__canvas svg {
+.structure-preview__canvas svg {
   max-width: 100%;
   max-height: 180px;
   width: auto;
@@ -8774,22 +8839,22 @@ button.status-bar__constraint:hover {
 /* OpenChemLib's depictor writes element colors and black bonds inline.
    In the panel the structure should follow the UI ink instead, so it stays
    legible on both light and dark themes. */
-.acidbase-preview__canvas svg text {
+.structure-preview__canvas svg text {
   fill: var(--ink) !important;
 }
 
-.acidbase-preview__canvas svg line,
-.acidbase-preview__canvas svg polygon,
-.acidbase-preview__canvas svg polyline,
-.acidbase-preview__canvas svg path {
+.structure-preview__canvas svg line,
+.structure-preview__canvas svg polygon,
+.structure-preview__canvas svg polyline,
+.structure-preview__canvas svg path {
   stroke: var(--ink) !important;
 }
 
-.acidbase-preview__canvas svg polygon {
+.structure-preview__canvas svg polygon {
   fill: var(--ink) !important;
 }
 
-.acidbase-preview__note {
+.structure-preview__note {
   margin: 0;
   padding: 8px 2px;
   font-size: 11.5px;

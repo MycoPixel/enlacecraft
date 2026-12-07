@@ -25,8 +25,10 @@ tagged with it.
   and drawn angles, AXₙEₘ notation, local polarity and each bond's
   electronegativity difference. Counting uses the app's own implicit
   hydrogens and formal charges, so a skeletal drawing works without explicit
-  H atoms; clicking a row selects that atom on the canvas. Transition
-  metals, abbreviations, radicals and dative/haptic bonds are reported as not
+  H atoms; clicking a row selects that atom on the canvas, and a live
+  preview draws the molecule being analysed. When the canvas holds several
+  molecules, a picker scopes the panel to one at a time. Transition metals,
+  abbreviations, radicals and dative/haptic bonds are reported as not
   covered instead of guessed at.
 - **Acid–base / pH** (Analyze → Acid–base / pH): a pH slider over every
   recognised ionizable group in the drawing. Carboxylic, sulfonic, sulfuric
@@ -39,7 +41,9 @@ tagged with it.
   current pH, labelling the zwitterion when both a deprotonated acid and a
   protonated base are present — so an amino acid visibly walks from cation to
   zwitterion to anion as the slider moves. The preview is read-only and never
-  rewrites the drawing.
+  rewrites the drawing. Only one connected molecule is analysed at a time:
+  when the drawing holds several, a picker switches between them instead of
+  summing unrelated fragments.
   Sites are treated independently, the drawing is not rewritten, and groups
   such as amides and pyrrole nitrogens are deliberately excluded rather than
   assigned a made-up pKa.
