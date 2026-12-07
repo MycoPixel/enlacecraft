@@ -307,6 +307,11 @@ export const AtomView = memo(function AtomView({ atom, ctx, selected, overValent
     longPressStartRef.current = null;
   }, []);
 
+  // The timer belongs to this atom. If the atom is deleted or the drawing
+  // changes while a touch hold is pending, it must not open the label
+  // editor for an atom that no longer exists.
+  useEffect(() => () => clearLongPress(), [clearLongPress]);
+
   const onAtomPointerDown = useCallback((e: React.PointerEvent<SVGGElement>) => {
     if (e.pointerType === "mouse") {
       if (e.button === 1) {

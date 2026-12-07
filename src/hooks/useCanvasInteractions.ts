@@ -1,4 +1,4 @@
-import { useCallback, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { Annotation, Molecule, Point, RingAttachment, RingTemplate, FunctionalGroupAttachment, FunctionalGroupTemplate } from "../types/chemistry";
 import { useMoleculeStore, snapStepRadians } from "../store/useMoleculeStore";
 import { atomAt, atomsInRect, bondAt, annotationsInRect, atomsInPolygon, annotationsInPolygon, MIN_HIT_PX_PRECISE, MIN_HIT_PX_TOUCH } from "../engine/hitTest";
@@ -146,6 +146,9 @@ export function useCanvasInteractions(svgRef: RefObject<SVGSVGElement>) {
     }
     longPressStartRef.current = null;
   }, []);
+
+  // Don't leave a touch long-press armed after the canvas goes away.
+  useEffect(() => () => clearLongPress(), [clearLongPress]);
 
   const openContextMenuAt = useCallback((clientX: number, clientY: number) => {
     const store = useMoleculeStore.getState();

@@ -6,8 +6,10 @@ import { useT } from "../../i18n/useT";
 import {
   analyzeAcidBase,
   evaluateAcidBase,
+  protonationStateAt,
   type EvaluatedAcidBaseSite,
 } from "../../engine/acidBase";
+import { moleculeToSvg } from "../../io/structureSvg";
 
 interface AcidBaseDialogProps {
   onClose: () => void;
@@ -48,7 +50,21 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
   const [pH, setPH] = useState(7.4);
 
   const analysis = useMemo(() => analyzeAcidBase(molecule), [molecule]);
-  const state = analysis.status === "ok" ? evaluateAcidBase(analysis, pH) : null;
+  const state = useMemo(
+    () => (analysis.status === "ok" ? evaluateAcidBase(analysis, pH) : null),
+    [analysis, pH],
+  );
+  const previewSvg = useMemo(
+    () => (state ? moleculeToSvg(protonationStateAt(molecule, state)) : null),
+    [molecule, state],
+  );
+  // A zwitterion is the teaching headline for amino acids: one group has
+  // lost a proton while another has gained one, so the molecule is neutral
+  // overall but carries both charges.
+  const isZwitterion =
+    !!state &&
+    state.sites.some((site) => site.type === "acid" && site.dominant === "deprotonated") &&
+    state.sites.some((site) => site.type === "base" && site.dominant === "protonated");
 
   // Stable 1-based drawing order, the same "O3, N7" convention used by the
   // stereo and VSEPR panels. Not an IUPAC locant.
@@ -134,6 +150,27 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
                     <span className="acidbase-fixed__label">{t("acidBase.fixedCharge")}</span>
                     <span className="acidbase-fixed__value">{formatCharge(state.fixedCharge)}</span>
                   </div>
+                )}
+              </div>
+
+              <div className="acidbase-preview">
+                <div className="acidbase-preview__head">
+                  <span className="acidbase-preview__title">
+                    {t("acidBase.previewCaption", { pH: pH.toFixed(1) })}
+                  </span>
+                  {isZwitterion && (
+                    <span className="acidbase-preview__badge">{t("acidBase.zwitterion")}</span>
+                  )}
+                </div>
+                {previewSvg ? (
+                  <div
+                    className="acidbase-preview__canvas"
+                    role="img"
+                    aria-label={t("acidBase.previewAlt", { pH: pH.toFixed(1) })}
+                    dangerouslySetInnerHTML={{ __html: previewSvg }}
+                  />
+                ) : (
+                  <p className="acidbase-preview__note">{t("acidBase.previewUnavailable")}</p>
                 )}
               </div>
 

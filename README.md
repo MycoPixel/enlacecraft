@@ -131,8 +131,10 @@ build.
   groups. Each group (carboxylic/sulfonic/sulfuric/phosphoric acids, phenols,
   alcohols, thiols, amines and aromatic nitrogen heterocycles) shows its
   typical pKa, protonated/deprotonated fraction and dominant form, while a
-  summary reports the molecule's average net charge. Sites are treated
-  independently and the drawing is never rewritten
+  summary reports the molecule's average net charge. A live structure preview
+  draws the most abundant form at the current pH — for an amino acid this
+  steps through cation → zwitterion → anion — without changing the canvas.
+  Sites are treated independently and the drawing is never rewritten
 - Light/dark theme
 
 <br/>

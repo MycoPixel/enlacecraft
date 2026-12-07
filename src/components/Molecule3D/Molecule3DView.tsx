@@ -388,8 +388,11 @@ export function Molecule3DView({ onClose }: { onClose: () => void }) {
       observer.disconnect();
       viewerRef.current = null;
       clearTimeout(surfaceTimerRef.current);
-      // 3Dmol has no explicit dispose(); dropping the container (this
-      // component unmounting) is what releases the WebGL context.
+      // 3Dmol normally releases the container's WebGL context when the
+      // container is removed, but that depends on the library noticing the
+      // removal. Destroy explicitly so opening and closing the 3D panel
+      // many times in one session can't accumulate contexts/timers.
+      viewer.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

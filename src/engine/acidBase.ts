@@ -521,3 +521,64 @@ export function evaluateAcidBase(
     netCharge,
   };
 }
+
+function removeOneHydrogen(
+  atoms: Record<string, Atom>,
+  bonds: Record<string, Bond>,
+  atomId: string,
+): void {
+  for (const bond of Object.values(bonds)) {
+    const otherId = bond.a1 === atomId ? bond.a2 : bond.a2 === atomId ? bond.a1 : null;
+    if (!otherId || atoms[otherId]?.element !== "H") continue;
+    delete bonds[bond.id];
+    delete atoms[otherId];
+    return;
+  }
+}
+
+/**
+ * A copy of the drawing with every recognised site switched to the
+ * protonation state that dominates at `state.pH`.
+ *
+ * This is what the pH panel draws as its structure preview. It changes only
+ * formal charges (and removes one explicitly drawn hydrogen when moving to
+ * the less protonated form); implicit hydrogens then follow from the app's
+ * ordinary valence rules. The original molecule is never mutated, so the
+ * canvas, undo history and autosave stay untouched.
+ *
+ * "Dominant" means the larger side of each independent Henderson–Hasselbalch
+ * curve. For a polyprotic acid with well-separated pKa values that is also
+ * the dominant microstate, which is the useful teaching picture; the caveat
+ * in the panel says the model is still an approximation.
+ */
+export function protonationStateAt(mol: Molecule, state: AcidBaseState): Molecule {
+  const atoms: Record<string, Atom> = { ...mol.atoms };
+  const bonds: Record<string, Bond> = { ...mol.bonds };
+  let changed = false;
+
+  for (const site of state.sites) {
+    const atom = atoms[site.atomId];
+    if (!atom) continue;
+
+    const desiredCharge =
+      site.type === "acid"
+        ? site.dominant === "deprotonated"
+          ? -1
+          : 0
+        : site.dominant === "protonated"
+          ? 1
+          : 0;
+    if (atom.charge === desiredCharge) continue;
+
+    // Losing a proton is the only direction that can leave an explicitly
+    // drawn H with one bond too many; adding one is handled by implicit-H
+    // completion in the renderer.
+    if (desiredCharge === atom.charge - 1) {
+      removeOneHydrogen(atoms, bonds, site.atomId);
+    }
+    atoms[site.atomId] = { ...atom, charge: desiredCharge };
+    changed = true;
+  }
+
+  return changed ? { ...mol, atoms, bonds } : mol;
+}

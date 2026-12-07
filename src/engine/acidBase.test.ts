@@ -4,6 +4,7 @@ import {
   analyzeAcidBase,
   evaluateAcidBase,
   protonatedFraction,
+  protonationStateAt,
   type AcidBaseAnalysis,
 } from "./acidBase";
 import type { Molecule } from "../types/chemistry";
@@ -148,5 +149,65 @@ describe("evaluateAcidBase", () => {
   test("amide and pyrrole drawings report no ionizable sites", () => {
     expect(stateAt("CC(=O)N", 7).sites).toHaveLength(0);
     expect(stateAt("c1cc[nH]c1", 7).sites).toHaveLength(0);
+  });
+});
+
+describe("protonationStateAt", () => {
+  test("switches glycine between cation, zwitterion and anion", () => {
+    const mol = molecule("NCC(=O)O");
+    const analysis = okAnalysis(mol);
+    const cases = [
+      { pH: 1.5, amine: 1, acid: 0 },
+      { pH: 7.4, amine: 1, acid: -1 },
+      { pH: 12, amine: 0, acid: -1 },
+    ] as const;
+
+    for (const { pH, amine, acid } of cases) {
+      const state = evaluateAcidBase(analysis, pH);
+      const preview = protonationStateAt(mol, state);
+      const amineSite = state.sites.find((site) => site.type === "base");
+      const acidSite = state.sites.find((site) => site.type === "acid");
+      expect(amineSite).toBeDefined();
+      expect(acidSite).toBeDefined();
+      expect(preview.atoms[amineSite!.atomId].charge).toBe(amine);
+      expect(preview.atoms[acidSite!.atomId].charge).toBe(acid);
+    }
+
+    // The drawing itself must not be rewritten by a preview.
+    expect(mol.atoms[analysis.sites.find((site) => site.type === "base")!.atomId].charge).toBe(0);
+    expect(mol.atoms[analysis.sites.find((site) => site.type === "acid")!.atomId].charge).toBe(0);
+  });
+
+  test("removes an explicitly drawn proton when deprotonating", () => {
+    const mol = molecule("CC(=O)O");
+    const analysis = okAnalysis(mol);
+    const site = analysis.sites.find((s) => s.kind === "carboxylicAcid")!;
+    const oxygen = mol.atoms[site.atomId];
+    const withExplicitH: Molecule = {
+      ...mol,
+      atoms: {
+        ...mol.atoms,
+        htest: { id: "htest", x: oxygen.x + 12, y: oxygen.y, element: "H", charge: 0 },
+      },
+      bonds: {
+        ...mol.bonds,
+        btest: { id: "btest", a1: site.atomId, a2: "htest", order: 1, stereo: "none", doubleSide: "auto" },
+      },
+    };
+
+    const preview = protonationStateAt(
+      withExplicitH,
+      evaluateAcidBase(okAnalysis(withExplicitH), 7),
+    );
+    expect(preview.atoms.htest).toBeUndefined();
+    expect(preview.bonds.btest).toBeUndefined();
+    expect(preview.atoms[site.atomId].charge).toBe(-1);
+  });
+
+  test("leaves fixed charges such as counter-ions alone", () => {
+    const mol = molecule("CC(=O)[O-].[Na+]");
+    const preview = protonationStateAt(mol, evaluateAcidBase(okAnalysis(mol), 7));
+    const sodium = Object.values(preview.atoms).find((atom) => atom.element === "Na");
+    expect(sodium?.charge).toBe(1);
   });
 });

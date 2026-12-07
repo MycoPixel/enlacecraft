@@ -35,6 +35,11 @@ tagged with it.
   for each. Rows show the protonated/deprotonated fraction, the dominant form
   and a charge bar; the summary gives the molecule's average net charge, and
   fixed charges such as quaternary ammoniums or counter-ions are kept separate.
+  A live structure preview draws the most abundant protonation state at the
+  current pH, labelling the zwitterion when both a deprotonated acid and a
+  protonated base are present — so an amino acid visibly walks from cation to
+  zwitterion to anion as the slider moves. The preview is read-only and never
+  rewrites the drawing.
   Sites are treated independently, the drawing is not rewritten, and groups
   such as amides and pyrrole nitrogens are deliberately excluded rather than
   assigned a made-up pKa.
