@@ -1,4 +1,4 @@
-import { Box, Calculator, Check, GraduationCap, Microscope } from "lucide-react";
+import { Atom, Box, Calculator, Check, GraduationCap, Microscope } from "lucide-react";
 import { ToolDropdown } from "../Sidebar/ToolDropdown";
 import { useMoleculeStore } from "../../store/useMoleculeStore";
 import { hasIgnoredValenceAtoms } from "../../model/valence";
@@ -18,8 +18,8 @@ import { MoleculeInfoButton } from "./MoleculeInfoButton";
  * action strip). Each row still opens that analysis' own panel — the panel
  * components keep their network/loading state, and ToolDropdown's shared
  * active-menu signal makes sure only one result panel is on screen at a time.
- * A Teaching section adds the two dialogs that don't analyze a structure but
- * use it: practice/check and the lab calculator.
+ * A Teaching section adds the dialogs that don't analyze a structure but use
+ * it: VSEPR/bonding, practice/check and the lab calculator.
  *
  * Deliberately a menu of rows rather than a tabbed dock: the panels vary a
  * lot in size (a name is one line, an NMR report is a long table), so
@@ -27,13 +27,15 @@ import { MoleculeInfoButton } from "./MoleculeInfoButton";
  * and hide the other options.
  */
 interface AnalyzeMenuProps {
+  /** Opens the VSEPR/bonding panel (see VseprDialog). */
+  onOpenVsepr: () => void;
   /** Opens the practice/check dialog (see PracticeCheckDialog). */
   onOpenPractice: () => void;
   /** Opens the teaching lab calculator (see LabCalculatorDialog). */
   onOpenLabCalculator: () => void;
 }
 
-export function AnalyzeMenu({ onOpenPractice, onOpenLabCalculator }: AnalyzeMenuProps) {
+export function AnalyzeMenu({ onOpenVsepr, onOpenPractice, onOpenLabCalculator }: AnalyzeMenuProps) {
   const t = useT();
   const molecule = useMoleculeStore((s) => s.molecule);
   const show3DView = useMoleculeStore((s) => s.show3DView);
@@ -59,6 +61,14 @@ export function AnalyzeMenu({ onOpenPractice, onOpenLabCalculator }: AnalyzeMenu
           <PropertiesButton variant="menu-row" label={t("analyze.properties")} menuId="analysis.properties" />
           <div className="analyze-menu__divider" />
           <div className="analyze-menu__section">{t("analyze.teaching")}</div>
+          <button
+            type="button"
+            className="tool-dropdown__row"
+            onClick={() => { close(); onOpenVsepr(); }}
+          >
+            <span className="tool-dropdown__row-icon"><Atom size={16} /></span>
+            <span className="tool-dropdown__row-label">{t("analyze.vsepr")}</span>
+          </button>
           <button
             type="button"
             className="tool-dropdown__row"

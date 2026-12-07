@@ -233,6 +233,25 @@ export const ATOMIC_WEIGHT: Record<Element, number> = Object.fromEntries(
 ) as Record<Element, number>;
 
 /**
+ * Pauling electronegativities for the main-group elements that appear in
+ * ordinary organic/general chemistry. Deliberately partial: values for
+ * transition metals, lanthanides and actinides vary with oxidation state and
+ * are not a single number, so callers (currently the VSEPR panel) treat a
+ * missing entry as "can't judge this bond" rather than guessing.
+ */
+export const ELECTRONEGATIVITY: Partial<Record<Element, number>> = {
+  H: 2.20,
+  Li: 0.98, Be: 1.57, B: 2.04, C: 2.55, N: 3.04, O: 3.44, F: 3.98,
+  Na: 0.93, Mg: 1.31, Al: 1.61, Si: 1.90, P: 2.19, S: 2.58, Cl: 3.16,
+  K: 0.82, Ca: 1.00,
+  Ga: 1.81, Ge: 2.01, As: 2.18, Se: 2.55, Br: 2.96,
+  Rb: 0.82, Sr: 0.95,
+  In: 1.78, Sn: 1.96, Sb: 2.05, Te: 2.10, I: 2.66,
+  Cs: 0.79, Ba: 0.89,
+  Tl: 1.62, Pb: 2.33, Bi: 2.02, Po: 2.00, At: 2.20,
+};
+
+/**
  * Baseline (neutral) valence for implicit-hydrogen and over-valence
  * calculations. This is intentionally a simplified organic-chemistry
  * approximation, not a full valence-electron model — see

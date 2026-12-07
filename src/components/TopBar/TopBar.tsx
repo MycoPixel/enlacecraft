@@ -11,6 +11,7 @@ import { PasteStructureDialog } from "./PasteStructureDialog";
 import { ReactionBuilderDialog } from "./ReactionBuilderDialog";
 import { PracticeCheckDialog } from "./PracticeCheckDialog";
 import { LabCalculatorDialog } from "./LabCalculatorDialog";
+import { VseprDialog } from "./VseprDialog";
 import { ReagentTableDialog } from "./ReagentTableDialog";
 import { OpenShareLinkDialog } from "./OpenShareLinkDialog";
 import { ViewOptionsMenu } from "./ViewOptionsMenu";
@@ -126,6 +127,7 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs, 
   const [reactionBuilderOpen, setReactionBuilderOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [labCalculatorOpen, setLabCalculatorOpen] = useState(false);
+  const [vseprOpen, setVseprOpen] = useState(false);
   const [reagentOpen, setReagentOpen] = useState(false);
   const [shareLinkOpen, setShareLinkOpen] = useState(false);
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
@@ -563,6 +565,7 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs, 
 
       <CompoundSearch />
       <AnalyzeMenu
+        onOpenVsepr={() => setVseprOpen(true)}
         onOpenPractice={() => setPracticeOpen(true)}
         onOpenLabCalculator={() => setLabCalculatorOpen(true)}
       />
@@ -762,6 +765,7 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs, 
       {reagentOpen && <ReagentTableDialog onClose={() => setReagentOpen(false)} />}
       {practiceOpen && <PracticeCheckDialog onClose={() => setPracticeOpen(false)} />}
       {labCalculatorOpen && <LabCalculatorDialog onClose={() => setLabCalculatorOpen(false)} />}
+      {vseprOpen && <VseprDialog onClose={() => setVseprOpen(false)} />}
     </header>
   );
 }

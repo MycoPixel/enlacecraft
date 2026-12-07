@@ -122,6 +122,11 @@ build.
   (C₁V₁ = C₂V₂, solving for either final value), limiting reagent for
   `a A + b B → products`, and percent yield, all to three significant figures.
   The molar-mass field can be filled from the current drawing
+- **VSEPR & bonding**: pick a central atom to see its steric number, lone
+  pairs, electron-domain geometry, molecular geometry, hybridization, ideal
+  vs. drawn angles, AXₙEₘ notation, and the polarity of each bond. Counts are
+  derived from connectivity, implicit hydrogens and formal charges; clicking
+  an atom in the list selects it on the canvas
 - Light/dark theme
 
 <br/>

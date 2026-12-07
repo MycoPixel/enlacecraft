@@ -19,6 +19,15 @@ tagged with it.
 - **Lab calculator** (Analyze → Lab calculator): molarity, dilution, limiting
   reagent and percent yield, with results to three significant figures. The
   molar-mass field can be filled from the molecule on the canvas.
+- **VSEPR & bonding** (Analyze → VSEPR & bonding): one row per main-group
+  atom with at least two electron domains. Shows the steric number, lone
+  pairs, electron-domain geometry, molecular geometry, hybridization, ideal
+  and drawn angles, AXₙEₘ notation, local polarity and each bond's
+  electronegativity difference. Counting uses the app's own implicit
+  hydrogens and formal charges, so a skeletal drawing works without explicit
+  H atoms; clicking a row selects that atom on the canvas. Transition
+  metals, abbreviations, radicals and dative/haptic bonds are reported as not
+  covered instead of guessed at.
 
 ## 1.19.1
 
