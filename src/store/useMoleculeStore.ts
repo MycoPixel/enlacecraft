@@ -153,6 +153,7 @@ const INITIAL_TAB_ID = `tab-${nextId()}`;
 const LANG_STORAGE_KEY = "enlacecraft-lang";
 const SIDEBAR_WIDTH_STORAGE_KEY = "enlacecraft-sidebar-width";
 const ONBOARDING_STORAGE_KEY = "enlacecraft-onboarding-seen";
+const CANVAS_TIP_STORAGE_KEY = "enlacecraft-canvas-tip-dismissed";
 const AUTO_IUPAC_STORAGE_KEY = "enlacecraft-auto-iupac";
 const STRUCTURE3D_STYLE_STORAGE_KEY = "enlacecraft-structure3d-style";
 const STRUCTURE3D_COLOR_STORAGE_KEY = "enlacecraft-structure3d-color";
@@ -399,6 +400,16 @@ function detectHasSeenOnboarding(): boolean {
     // localStorage unavailable — default to showing the welcome tour once,
     // same as a genuinely first-ever visit; worst case it reappears next
     // session too, which is harmless.
+    return false;
+  }
+}
+
+function detectCanvasTipDismissed(): boolean {
+  try {
+    return localStorage.getItem(CANVAS_TIP_STORAGE_KEY) === "1";
+  } catch {
+    // localStorage unavailable — show the tip for this session and let the
+    // in-memory dismissal hide it until the next reload.
     return false;
   }
 }
@@ -1183,6 +1194,11 @@ interface MoleculeStore {
    * already been shown (and dismissed/completed) at least once. */
   hasSeenOnboarding: boolean;
   markOnboardingSeen: () => void;
+  /** Whether the one-line "try this" hint above the canvas has been
+   * dismissed. Separate from the welcome tour so it survives a tour replay
+   * and existing users still see it once after upgrading. */
+  canvasTipDismissed: boolean;
+  dismissCanvasTip: () => void;
   /** Extracts whatever's currently selected (atoms + any selected
    * annotations) into a new saved template under the given name. A no-op
    * if nothing's selected. */
@@ -1563,6 +1579,7 @@ export const useMoleculeStore = create<MoleculeStore>((set, get) => {
     sidebarWidth: detectInitialSidebarWidth(),
     userTemplates: loadUserTemplates(),
     hasSeenOnboarding: detectHasSeenOnboarding(),
+    canvasTipDismissed: detectCanvasTipDismissed(),
     status: "status.ready",
     bondPreview: null,
     atomMoveAnchor: null,
@@ -3004,6 +3021,15 @@ export const useMoleculeStore = create<MoleculeStore>((set, get) => {
       } catch {
         // localStorage unavailable — the tour will just reappear next
         // session, which is a harmless (if mildly repetitive) fallback.
+      }
+    },
+
+    dismissCanvasTip: () => {
+      set({ canvasTipDismissed: true });
+      try {
+        localStorage.setItem(CANVAS_TIP_STORAGE_KEY, "1");
+      } catch {
+        // Same trade-off as the tour flag: it may reappear next session.
       }
     },
 

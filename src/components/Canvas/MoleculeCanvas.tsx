@@ -1,5 +1,7 @@
 import { forwardRef, memo, useEffect, useMemo } from "react";
 import { useMoleculeStore } from "../../store/useMoleculeStore";
+import { useT } from "../../i18n/useT";
+import { useCanvasKeyboardSelection } from "../../hooks/useCanvasKeyboardSelection";
 import { useCanvasInteractions } from "../../hooks/useCanvasInteractions";
 import { useStructureDescription } from "../../hooks/useStructureDescription";
 import { AtomView } from "./AtomView";
@@ -175,7 +177,9 @@ export const MoleculeCanvas = forwardRef<SVGSVGElement>(function MoleculeCanvas(
   }, []);
 
   const embedReadOnly = useMoleculeStore((s) => s.embedReadOnly);
+  const t = useT();
   const cursor = tool === "pan" ? "grab" : tool === "select" || tool === "lasso" ? "default" : "crosshair";
+  const onCanvasKeyDown = useCanvasKeyboardSelection(molecule, !embedReadOnly);
 
   return (
     <>
@@ -184,8 +188,10 @@ export const MoleculeCanvas = forwardRef<SVGSVGElement>(function MoleculeCanvas(
       className={embedReadOnly ? "canvas canvas--readonly" : "canvas"}
       role="img"
       aria-label={structureDescription}
+      aria-describedby="canvas-keyboard-help"
       tabIndex={0}
       style={{ cursor }}
+      onKeyDown={onCanvasKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -742,6 +748,9 @@ export const MoleculeCanvas = forwardRef<SVGSVGElement>(function MoleculeCanvas(
         )}
       </g>
     </svg>
+    <span id="canvas-keyboard-help" className="sr-only">
+      {t("a11y.canvasKeys")}
+    </span>
     <AnnotationToolbar />
     </>
   );

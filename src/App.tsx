@@ -23,6 +23,7 @@ import { ShortcutsOverlay } from "./components/common/ShortcutsOverlay";
 import { CommandPalette } from "./components/common/CommandPalette";
 import { VersionHistoryPanel } from "./components/TopBar/VersionHistoryPanel";
 import { OnboardingOverlay } from "./components/common/OnboardingOverlay";
+import { CanvasTip } from "./components/common/CanvasTip";
 import { ContextMenu } from "./components/ContextMenu/ContextMenu";
 import { registerCommandGroup, unregisterCommandGroup, type AppCommand } from "./commands/commands";
 import { useStructureDescription } from "./hooks/useStructureDescription";
@@ -711,6 +712,7 @@ export default function App() {
         <main className="canvas-wrap">
           <MoleculeCanvas ref={svgRef} />
           {showChrome && <Rulers />}
+          {showChrome && <CanvasTip />}
           {showChrome && <LiveIupacPanel />}
           {showChrome && <StatusBar />}
         </main>

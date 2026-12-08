@@ -2737,6 +2737,64 @@ button.valence-warn--button:hover {
   min-width: 0;
 }
 
+/* One-line discoverability hint (components/common/CanvasTip.tsx). It floats
+   above the drawing but only its own box takes pointer events, so it never
+   makes part of the canvas un-drawable. */
+.canvas-tip {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 7px 8px 7px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.canvas-tip__icon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.canvas-tip__text {
+  min-width: 0;
+}
+
+.canvas-tip__dismiss {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.canvas-tip__dismiss:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (max-width: 759px) {
+  .canvas-tip {
+    top: 8px;
+    font-size: 11.5px;
+  }
+}
+
 .canvas {
   width: 100%;
   height: 100%;
@@ -7084,6 +7142,15 @@ button.status-bar__constraint:hover {
   overflow: hidden;
 }
 
+/* Inside the phone bottom sheet the panel inherits the sheet's padding, so a
+   fixed 380px is wider than the ~360px content box and spills a few pixels
+   past the screen edge. Let it fill the sheet instead (the standalone
+   dropdown above still needs its own width to size itself). */
+.tool-dropdown--sheet .ir-dropdown {
+  width: 100%;
+  max-width: 100%;
+}
+
 .ir-dropdown__head {
   font-size: 12px;
   font-weight: 600;
@@ -9007,4 +9074,141 @@ button.status-bar__constraint:hover {
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--ink-soft);
+}
+
+/* Mechanism arrow check: a read-only list of findings, one card per issue,
+   with the same warning/note colour language as the valence popover. The
+   body scrolls inside the dialog because a large scheme can produce many
+   rows; the caveat always stays at the bottom of that scroll area. */
+
+.mechanism-dialog {
+  width: min(640px, 100%);
+  max-height: min(90vh, 720px);
+}
+
+.mechanism-body {
+  gap: 12px;
+}
+
+.mechanism-intro,
+.mechanism-caveat {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.mechanism-caveat {
+  font-size: 11px;
+}
+
+.mechanism-empty,
+.mechanism-clear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.mechanism-clear {
+  color: var(--success, #2f7d32);
+  border-color: color-mix(in srgb, var(--success, #2f7d32) 35%, var(--border));
+}
+
+.mechanism-summary {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.mechanism-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mechanism-issue {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.mechanism-issue--warning {
+  border-left-color: var(--warning, #b26a00);
+  background: color-mix(in srgb, var(--warning, #b26a00) 7%, var(--panel));
+}
+
+.mechanism-issue--info {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+}
+
+.mechanism-issue__icon {
+  display: flex;
+  padding-top: 1px;
+  color: var(--warning, #b26a00);
+}
+
+.mechanism-issue--info .mechanism-issue__icon {
+  color: var(--accent);
+}
+
+.mechanism-issue__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.mechanism-issue__arrow {
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-soft);
+}
+
+.mechanism-issue__select {
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-2, var(--panel));
+  color: var(--ink);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mechanism-issue__select:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media (max-width: 480px) {
+  .mechanism-issue {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .mechanism-issue__select {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 }
