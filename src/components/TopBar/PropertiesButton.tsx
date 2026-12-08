@@ -37,6 +37,8 @@ function delay(ms: number): Promise<void> {
 function enrichErrorMessage(err: unknown, t: (key: string, vars?: Record<string, string | number>) => string): string {
   if (err instanceof PubChemError) {
     switch (err.code) {
+      case "OFFLINE":
+        return t("search.offline");
       case "NETWORK":
         return t("search.errorNetwork");
       case "HTTP":

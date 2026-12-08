@@ -1,6 +1,7 @@
 import type { Molecule } from "../types/chemistry";
 import { importMol } from "./molfile";
 import { lookupSpanishDictionary, normalizeText, suggestSpanishDictionaryMatches, translateSpanishToEnglish } from "./compoundTranslate";
+import { readLookupCache, writeLookupCache } from "./lookupCache";
 
 /**
  * Live "did you mean" suggestions for the compound-name search box, from
@@ -82,7 +83,19 @@ async function fetchAutocomplete(query: string, limit: number): Promise<string[]
  * well within that.
  */
 
-export type PubChemErrorCode = "EMPTY_QUERY" | "NOT_FOUND" | "NETWORK" | "HTTP" | "NO_STRUCTURE" | "BUSY";
+export type PubChemErrorCode = "EMPTY_QUERY" | "NOT_FOUND" | "NETWORK" | "OFFLINE" | "HTTP" | "NO_STRUCTURE" | "BUSY";
+
+/** True when the browser itself knows it has no network connection. A fetch
+ * rejection with no connection is otherwise indistinguishable from PubChem
+ * being unreachable, and the two deserve different advice ("you're offline"
+ * vs "check your connection"). */
+function isOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
+function networkUnavailableError(): PubChemError {
+  return new PubChemError(isOffline() ? "OFFLINE" : "NETWORK");
+}
 
 /**
  * What a pasted value actually is.
@@ -204,6 +217,12 @@ async function fetchSDFRaw(
   identifier: string,
   namespace: "name" | "smiles" | "cid" | "inchi" | "inchikey"
 ): Promise<string> {
+  // Name lookups are case/spacing-insensitive; the structural namespaces are
+  // exact strings, so keep them as given.
+  const cacheKey = `sdf:${namespace}:${namespace === "name" ? normalizeText(identifier) : identifier}`;
+  const cached = readLookupCache(cacheKey);
+  if (cached) return cached;
+
   let res: Response;
   try {
     if (namespace === "smiles" || namespace === "inchi") {
@@ -224,7 +243,7 @@ async function fetchSDFRaw(
       res = await fetch(`${PUG_REST_BASE}/compound/${namespace}/${encodeURIComponent(identifier)}/record/SDF?record_type=2d`);
     }
   } catch {
-    throw new PubChemError("NETWORK");
+    throw networkUnavailableError();
   }
   if (!res.ok) {
     // PubChem returns 400 (not 404) for a SMILES it can't parse/standardize
@@ -233,7 +252,9 @@ async function fetchSDFRaw(
     if (res.status === 404 || res.status === 400) throw new PubChemError("NOT_FOUND", { name: identifier });
     throw new PubChemError("HTTP", { status: res.status });
   }
-  return res.text();
+  const sdf = await res.text();
+  writeLookupCache(cacheKey, sdf);
+  return sdf;
 }
 
 export async function fetchCompoundByName(query: string): Promise<CompoundLookupResult> {
@@ -388,7 +409,7 @@ async function fetchFirstCidForFormula(formula: string): Promise<number> {
   try {
     res = await fetch(`${PUG_REST_BASE}/compound/formula/${encodeURIComponent(formula)}/cids/TXT`);
   } catch {
-    throw new PubChemError("NETWORK");
+    throw networkUnavailableError();
   }
   if (!res.ok) {
     if (res.status === 404 || res.status === 400) throw new PubChemError("NOT_FOUND", { name: formula });
@@ -496,7 +517,7 @@ export async function searchCompoundsBySubstructure(smiles: string, maxResults =
       body: `smiles=${encodeURIComponent(trimmed)}`,
     });
   } catch {
-    throw new PubChemError("NETWORK");
+    throw networkUnavailableError();
   }
   if (!res.ok) {
     // As with SMILES identity lookup, PubChem returns 400 (not 404) for a
@@ -548,6 +569,10 @@ export async function fetchIupacName(smiles: string): Promise<string> {
   const trimmed = smiles.trim();
   if (!trimmed) throw new PubChemError("EMPTY_QUERY");
 
+  const cacheKey = `iupac:${trimmed}`;
+  const cached = readLookupCache(cacheKey);
+  if (cached) return cached;
+
   let res: Response;
   try {
     res = await fetch(`${PUG_REST_BASE}/compound/smiles/property/IUPACName/JSON`, {
@@ -556,7 +581,7 @@ export async function fetchIupacName(smiles: string): Promise<string> {
       body: `smiles=${encodeURIComponent(trimmed)}`,
     });
   } catch {
-    throw new PubChemError("NETWORK");
+    throw networkUnavailableError();
   }
   if (!res.ok) {
     // Same 400-vs-404 ambiguity as elsewhere in this file — both mean
@@ -574,6 +599,7 @@ export async function fetchIupacName(smiles: string): Promise<string> {
   const props = (data as { PropertyTable?: { Properties?: { IUPACName?: string }[] } })?.PropertyTable?.Properties;
   const name = props?.[0]?.IUPACName;
   if (!name) throw new PubChemError("NOT_FOUND", { name: trimmed });
+  writeLookupCache(cacheKey, name);
   return name;
 }
 
@@ -599,6 +625,18 @@ export async function fetchIupacName(smiles: string): Promise<string> {
 export async function fetchInChI(smiles: string): Promise<{ inchi: string; inchikey: string }> {
   const trimmed = smiles.trim();
   if (!trimmed) throw new PubChemError("EMPTY_QUERY");
+
+  const cacheKey = `inchi:${trimmed}`;
+  const cached = readLookupCache(cacheKey);
+  if (cached) {
+    try {
+      const parsed: unknown = JSON.parse(cached);
+      const { inchi, inchikey } = parsed as { inchi?: unknown; inchikey?: unknown };
+      if (typeof inchi === "string" && typeof inchikey === "string") return { inchi, inchikey };
+    } catch {
+      // Corrupt cache entry — fall through to the network.
+    }
+  }
 
   // Retried on 503/429 because PubChem's overload response is transient and
   // endpoint-wide: without this, a momentary busy period makes a perfectly
@@ -627,7 +665,8 @@ export async function fetchInChI(smiles: string): Promise<{ inchi: string; inchi
   }
 
   if (res === null) {
-    throw new PubChemError(lastError === "busy" ? "BUSY" : "NETWORK", { name: trimmed });
+    if (lastError === "busy") throw new PubChemError("BUSY", { name: trimmed });
+    throw networkUnavailableError();
   }
   if (!res.ok) {
     if (res.status === 404 || res.status === 400) throw new PubChemError("NOT_FOUND", { name: trimmed });
@@ -644,6 +683,7 @@ export async function fetchInChI(smiles: string): Promise<{ inchi: string; inchi
   const inchi = props?.[0]?.InChI;
   const inchikey = props?.[0]?.InChIKey;
   if (!inchi || !inchikey) throw new PubChemError("NOT_FOUND", { name: trimmed });
+  writeLookupCache(cacheKey, JSON.stringify({ inchi, inchikey }));
   return { inchi, inchikey };
 }
 
@@ -681,7 +721,7 @@ export async function fetchCompoundIdentifiersBySmiles(smiles: string): Promise<
       body: `smiles=${encodeURIComponent(trimmed)}`,
     });
   } catch {
-    throw new PubChemError("NETWORK");
+    throw networkUnavailableError();
   }
   if (!res.ok) {
     // Same 400-vs-404 ambiguity as the rest of this file: both mean "PubChem

@@ -323,6 +323,8 @@ function ResultCard({ result }: { result: CompareStructuresResult }) {
 function describeTargetError(err: unknown, t: ReturnType<typeof useT>): string {
   if (err instanceof PubChemError) {
     switch (err.code) {
+      case "OFFLINE":
+        return t("search.offline");
       case "NETWORK":
         return t("practice.errorNetwork");
       case "NOT_FOUND":

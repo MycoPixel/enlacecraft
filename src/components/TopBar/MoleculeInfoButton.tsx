@@ -115,6 +115,7 @@ export function MoleculeInfoButton({ variant, label, menuId }: ToolDropdownTrigg
         case "EMPTY_QUERY": return t("iupac.errorEmpty");
         case "NOT_FOUND":
         case "NO_STRUCTURE": return t("iupac.errorNotFound");
+        case "OFFLINE": return t("search.offline");
         case "NETWORK": return t("search.errorNetwork");
         case "HTTP": return t("search.errorHttp", { status: String(err.params.status) });
       }

@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { searchSpectra, fetchSpectrum, MassBankError, isValidInChIKey } from "./massBank";
 import { fetchInChI } from "./pubchem";
+import { clearLookupCache } from "./lookupCache";
 
 /**
  * These hit the live MassBank server. They're the only tests in the repo that
@@ -18,6 +19,13 @@ import { fetchInChI } from "./pubchem";
 const LIVE = import.meta.env.MODE === "test" && import.meta.env.MASSBANK_LIVE === "1";
 
 describe("pubChem retry policy", () => {
+  // fetchInChI caches successful lookups, and these tests deliberately reuse
+  // the same SMILES to exercise the retry policy — start each case without a
+  // cached answer.
+  beforeEach(() => {
+    clearLookupCache();
+  });
+
   it("retries a 503 and then succeeds, instead of reporting the structure as unresolvable", async () => {
     const realFetch = globalThis.fetch;
     let calls = 0;

@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   detectIdentifierKind,
   fetchCompoundByIdentifier,
   fetchCompoundIdentifiersBySmiles,
+  fetchCompoundByName,
+  fetchCompoundBySmiles,
   PubChemError,
 } from "./pubchem";
+import { clearLookupCache } from "./lookupCache";
 
 const SDF = [
   "caffeine",
@@ -42,6 +45,10 @@ function mockFetch(handler: (url: string, init?: RequestInit) => Response | Prom
 function sdfResponse(): Response {
   return new Response(SDF, { status: 200 });
 }
+
+beforeEach(() => {
+  clearLookupCache();
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -225,5 +232,45 @@ describe("fetchCompoundIdentifiersBySmiles", () => {
     const calls = mockFetch(sdfResponse);
     await expect(fetchCompoundIdentifiersBySmiles("   ")).rejects.toMatchObject({ code: "EMPTY_QUERY" });
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("offline handling and recent-lookup cache", () => {
+  test("a fetch failure while offline reports OFFLINE, not NETWORK", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    mockFetch(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    await expect(fetchCompoundByName("caffeine")).rejects.toMatchObject({ code: "OFFLINE" });
+  });
+
+  test("a successful name lookup is cached and served without another request", async () => {
+    const firstCalls = mockFetch(sdfResponse);
+    const first = await fetchCompoundByName("caffeine");
+    expect(first.formula).toBe("C8H10N4O2");
+    expect(firstCalls).toHaveLength(1);
+
+    const offlineCalls = mockFetch(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    const second = await fetchCompoundByName("caffeine");
+    expect(second.formula).toBe("C8H10N4O2");
+    expect(offlineCalls).toHaveLength(0);
+  });
+
+  test("the cache key ignores name case and surrounding whitespace", async () => {
+    mockFetch(sdfResponse);
+    await fetchCompoundByName("Caffeine");
+    const calls = mockFetch(sdfResponse);
+    await fetchCompoundByName("  caffeine  ");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("SMILES lookups cache separately from names", async () => {
+    mockFetch(sdfResponse);
+    await fetchCompoundByName("caffeine");
+    const calls = mockFetch(sdfResponse);
+    await fetchCompoundBySmiles("caffeine");
+    expect(calls).toHaveLength(1);
   });
 });

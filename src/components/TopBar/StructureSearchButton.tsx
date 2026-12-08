@@ -36,6 +36,7 @@ export function StructureSearchButton({ variant, label, menuId }: ToolDropdownTr
       switch (err.code) {
         case "EMPTY_QUERY": return t("structureSearch.errorEmpty");
         case "NOT_FOUND": return t("structureSearch.errorNotFound");
+        case "OFFLINE": return t("search.offline");
         case "NETWORK": return t("search.errorNetwork");
         case "HTTP": return t("search.errorHttp", { status: String(err.params.status) });
         case "NO_STRUCTURE": return t("structureSearch.errorNotFound");

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { addAtom, addBond, emptyMolecule } from "../model/molecule";
 import { lookupIupacName } from "./iupacLookup";
+import { clearLookupCache } from "./lookupCache";
 
 /**
  * lookupIupacName's own logic (retry/fallback ordering, stereoOmitted /
@@ -38,6 +39,9 @@ describe("lookupIupacName", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    // fetchIupacName caches successful names, and every case here resolves the
+    // same "CF" structure — start fresh so each stub is actually exercised.
+    clearLookupCache();
     fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
   });

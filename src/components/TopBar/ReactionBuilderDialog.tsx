@@ -111,7 +111,8 @@ export function ReactionBuilderDialog({ onClose }: ReactionBuilderDialogProps) {
         // Offline / not in PubChem: give the local name parser a chance, the
         // same second chance the top-bar search gives a NOT_FOUND name.
         const canTryLocal =
-          err instanceof PubChemError && (err.code === "NOT_FOUND" || err.code === "NETWORK");
+          err instanceof PubChemError &&
+          (err.code === "NOT_FOUND" || err.code === "NETWORK" || err.code === "OFFLINE");
         if (!canTryLocal) throw err;
         const local = await fetchNameToStructureLocal(key);
         if (!local) throw err;
@@ -129,6 +130,7 @@ export function ReactionBuilderDialog({ onClose }: ReactionBuilderDialogProps) {
     }
     if (err instanceof PubChemError) {
       if (err.code === "NOT_FOUND") return t("reactionBuilder.errorNotFound", { name: failure.text });
+      if (err.code === "OFFLINE") return t("search.offline");
       if (err.code === "NETWORK") return t("reactionBuilder.errorNetwork", { name: failure.text });
       return t("reactionBuilder.errorResolve", { name: failure.text, reason: err.code });
     }

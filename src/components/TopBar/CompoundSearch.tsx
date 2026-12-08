@@ -104,6 +104,7 @@ export function CompoundSearch() {
         switch (err.code) {
           case "EMPTY_QUERY": return t("search.errorEmptyQuery");
           case "NOT_FOUND": return t("search.errorNotFound", { name: String(err.params.name ?? forQuery) });
+          case "OFFLINE": return t("search.offline");
           case "NETWORK": return t("search.errorNetwork");
           case "HTTP": return t("search.errorHttp", { status: String(err.params.status) });
           case "NO_STRUCTURE": return t("search.errorNoStructure", { name: String(err.params.name ?? forQuery) });
@@ -112,6 +113,7 @@ export function CompoundSearch() {
         switch (err.code) {
           case "EMPTY_QUERY": return t("search.errorEmptyQuerySmiles");
           case "NOT_FOUND": return t("search.errorNotFoundSmiles", { name: String(err.params.name ?? forQuery) });
+          case "OFFLINE": return t("search.offline");
           case "NETWORK": return t("search.errorNetwork");
           case "HTTP": return t("search.errorHttp", { status: String(err.params.status) });
           case "NO_STRUCTURE": return t("search.errorNoStructureSmiles");
@@ -120,6 +122,7 @@ export function CompoundSearch() {
         switch (err.code) {
           case "EMPTY_QUERY": return t("search.errorEmptyQueryAny");
           case "NOT_FOUND": return t("search.errorNotFoundAny", { name: String(err.params.name ?? forQuery), kind: modeLabel(kind) });
+          case "OFFLINE": return t("search.offline");
           case "NETWORK": return t("search.errorNetwork");
           case "HTTP": return t("search.errorHttp", { status: String(err.params.status) });
           case "NO_STRUCTURE": return t("search.errorNoStructureAny", { name: String(err.params.name ?? forQuery) });
