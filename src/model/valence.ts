@@ -303,6 +303,16 @@ export function implicitH(mol: Molecule, atomId: string): number {
   return Math.max(0, eff - used);
 }
 
+/** The valence this atom's element/charge actually allows at its current
+ * bonding pattern. Exposed for read-only diagnostics (e.g. the mechanism
+ * arrow checker's "target already full" hint) that need the resolved value
+ * without re-deriving the expanded-valence rules. */
+export function maxValenceFor(mol: Molecule, atomId: string): number {
+  const atom = mol.atoms[atomId];
+  if (!atom || VALENCE[atom.element] === undefined) return 0;
+  return resolvedValence(atom.element, atom.charge, usedValence(mol, atomId));
+}
+
 export function isOverValent(mol: Molecule, atomId: string): boolean {
   const a = mol.atoms[atomId];
   if (a.group) return false;

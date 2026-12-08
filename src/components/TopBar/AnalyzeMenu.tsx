@@ -1,4 +1,4 @@
-import { Atom, Box, Calculator, Check, Droplets, GraduationCap, Microscope } from "lucide-react";
+import { Atom, Box, Calculator, Check, Droplets, GraduationCap, Microscope, Spline } from "lucide-react";
 import { ToolDropdown } from "../Sidebar/ToolDropdown";
 import { useMoleculeStore } from "../../store/useMoleculeStore";
 import { hasIgnoredValenceAtoms } from "../../model/valence";
@@ -35,9 +35,17 @@ interface AnalyzeMenuProps {
   onOpenPractice: () => void;
   /** Opens the teaching lab calculator (see LabCalculatorDialog). */
   onOpenLabCalculator: () => void;
+  /** Opens the mechanism-arrow checker (see MechanismCheckDialog). */
+  onOpenMechanism: () => void;
 }
 
-export function AnalyzeMenu({ onOpenVsepr, onOpenAcidBase, onOpenPractice, onOpenLabCalculator }: AnalyzeMenuProps) {
+export function AnalyzeMenu({
+  onOpenVsepr,
+  onOpenAcidBase,
+  onOpenPractice,
+  onOpenLabCalculator,
+  onOpenMechanism,
+}: AnalyzeMenuProps) {
   const t = useT();
   const molecule = useMoleculeStore((s) => s.molecule);
   const show3DView = useMoleculeStore((s) => s.show3DView);
@@ -94,6 +102,14 @@ export function AnalyzeMenu({ onOpenVsepr, onOpenAcidBase, onOpenPractice, onOpe
           >
             <span className="tool-dropdown__row-icon"><Calculator size={16} /></span>
             <span className="tool-dropdown__row-label">{t("analyze.labCalculator")}</span>
+          </button>
+          <button
+            type="button"
+            className="tool-dropdown__row"
+            onClick={() => { close(); onOpenMechanism(); }}
+          >
+            <span className="tool-dropdown__row-icon"><Spline size={16} /></span>
+            <span className="tool-dropdown__row-label">{t("analyze.mechanismCheck")}</span>
           </button>
           <div className="analyze-menu__divider" />
           <MoleculeInfoButton variant="menu-row" label={t("analyze.moleculeInfo")} menuId="analysis.info" />

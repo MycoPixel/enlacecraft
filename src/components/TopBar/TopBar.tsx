@@ -11,6 +11,7 @@ import { PasteStructureDialog } from "./PasteStructureDialog";
 import { ReactionBuilderDialog } from "./ReactionBuilderDialog";
 import { PracticeCheckDialog } from "./PracticeCheckDialog";
 import { LabCalculatorDialog } from "./LabCalculatorDialog";
+import { MechanismCheckDialog } from "./MechanismCheckDialog";
 import { VseprDialog } from "./VseprDialog";
 import { AcidBaseDialog } from "./AcidBaseDialog";
 import { ReagentTableDialog } from "./ReagentTableDialog";
@@ -128,6 +129,7 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs, 
   const [reactionBuilderOpen, setReactionBuilderOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [labCalculatorOpen, setLabCalculatorOpen] = useState(false);
+  const [mechanismOpen, setMechanismOpen] = useState(false);
   const [vseprOpen, setVseprOpen] = useState(false);
   const [acidBaseOpen, setAcidBaseOpen] = useState(false);
   const [reagentOpen, setReagentOpen] = useState(false);
@@ -571,6 +573,7 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs, 
         onOpenAcidBase={() => setAcidBaseOpen(true)}
         onOpenPractice={() => setPracticeOpen(true)}
         onOpenLabCalculator={() => setLabCalculatorOpen(true)}
+        onOpenMechanism={() => setMechanismOpen(true)}
       />
 
       {hasOverValence && (
@@ -768,6 +771,7 @@ export function TopBar({ svgRef, onOpenShortcuts, onOpenVersionHistory, copyAs, 
       {reagentOpen && <ReagentTableDialog onClose={() => setReagentOpen(false)} />}
       {practiceOpen && <PracticeCheckDialog onClose={() => setPracticeOpen(false)} />}
       {labCalculatorOpen && <LabCalculatorDialog onClose={() => setLabCalculatorOpen(false)} />}
+      {mechanismOpen && <MechanismCheckDialog onClose={() => setMechanismOpen(false)} />}
       {vseprOpen && <VseprDialog onClose={() => setVseprOpen(false)} />}
       {acidBaseOpen && <AcidBaseDialog onClose={() => setAcidBaseOpen(false)} />}
     </header>
