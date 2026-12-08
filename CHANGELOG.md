@@ -48,6 +48,38 @@ tagged with it.
   Sites are treated independently, the drawing is not rewritten, and groups
   such as amides and pyrrole nitrogens are deliberately excluded rather than
   assigned a made-up pKa.
+- **Mechanism arrows** (Analyze → Mechanism arrows): a read-only check of the
+  curved and fishhook arrows in the drawing. It flags an arrow end that is not
+  on an atom, bond or lone pair; an electron-pair arrow with no visible source;
+  a fishhook that does not start at a radical or bond, or a full arrow that
+  starts at a radical; an arrow whose ends resolve to the same atom; more
+  electrons leaving one lone pair than it has; and a full-valence target as a
+  hint to check for a missing leaving group or charge. Arrow annotation stores
+  geometry only, so each end is matched to the nearest feature at check time;
+  findings select the arrow but never rewrite the molecule.
+
+### Accessibility and mobile
+
+- The canvas is now a keyboard-navigable structure: arrow keys walk its atoms,
+  Shift+arrow keys walk its bonds, and Home/End jump to the ends. Each step
+  updates the real selection and announces the atom or bond and its position,
+  and the canvas exposes a short key-help description. Keyboard drawing mode
+  keeps the arrow keys while it is active.
+- Analysis panels opened from the Analyze menu dock to the bottom of the
+  screen on phones; the IR panel no longer spills a few pixels past the right
+  edge when it does.
+- A dismissible one-line tip over the canvas points first-time users at the
+  drawing tools. It is remembered separately from the welcome tour.
+
+### Search and offline
+
+- Successful PubChem name/structure lookups, IUPAC names and InChI keys are
+  kept in a small recent-lookup cache (localStorage, 60 entries, 30 days), so
+  a previously looked-up structure still resolves offline or when PubChem is
+  unreachable, and a repeat lookup is immediate.
+- PubChem network failures now distinguish a genuine offline state from a
+  server that can't be reached, and show "You're offline…" with the cache note
+  instead of a generic connection error.
 
 ## 1.19.1
 

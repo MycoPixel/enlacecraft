@@ -73,7 +73,10 @@ build.
 - **Compound search**: type a name (e.g. "aspirin", "caffeine") into the search box
   in the top bar and it's looked up against PubChem's public database and dropped
   onto the canvas with real 2D coordinates — no local SMILES parsing needed, since
-  PubChem can hand back a ready-to-use 2D structure file directly
+  PubChem can hand back a ready-to-use 2D structure file directly. Successful
+  searches and names are kept in a small recent-lookup cache, so a previously
+  looked-up structure still resolves when you are offline, and an offline
+  search says so instead of showing a generic network error
 - **Structure search**: the reverse lookup — searches PubChem for real compounds
   that contain the currently drawn structure (or selection) as a substructure,
   so you can start from a fragment and find what it's part of
@@ -139,6 +142,14 @@ build.
   Only one connected molecule is analysed at a time; when the drawing holds
   several, a picker switches between them. Sites are treated independently
   and the drawing is never rewritten
+- **Mechanism arrows** (Analyze → Mechanism arrows): checks the curved and
+  fishhook arrows in the drawing for common mistakes — an end that is not on
+  an atom, bond or lone pair; an electron-pair arrow with no visible source;
+  a fishhook that does not start at a radical or bond; an arrow that starts
+  and ends on the same atom; more electrons leaving one lone pair than it
+  has; and a full-valence target (as a hint to look for a missing leaving
+  group). Arrows store geometry only, so the check matches each end to the
+  nearest feature at check time and never rewrites the drawing
 - Light/dark theme
 
 <br/>
