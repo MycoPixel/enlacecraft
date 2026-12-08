@@ -22,14 +22,21 @@ import { exportMol } from "./molfile";
  */
 export function moleculeToSvg(
   mol: Molecule,
-  options: { width?: number; height?: number; id?: string } = {},
+  options: {
+    width?: number;
+    height?: number;
+    id?: string;
+    /** Draw a ring around this atom, e.g. the VSEPR panel's active centre. */
+    highlightAtomId?: string | null;
+  } = {},
 ): string | null {
   if (Object.keys(mol.atoms).length === 0) return null;
   if (Object.values(mol.atoms).some((atom) => atom.group || atom.queryProps)) return null;
 
   try {
+    const svgId = options.id ?? "structure-preview";
     const ocl = OCLMolecule.fromMolfile(exportMol(mol, "preview"));
-    return ocl.toSVG(options.width ?? 420, options.height ?? 220, options.id ?? "structure-preview", {
+    const svg = ocl.toSVG(options.width ?? 420, options.height ?? 220, svgId, {
       autoCrop: true,
       autoCropMargin: 10,
       strokeWidth: 1.4,
@@ -42,7 +49,56 @@ export function moleculeToSvg(
       maxAVBL: 52,
       inflateToMaxAVBL: true,
     });
+    return options.highlightAtomId
+      ? addAtomHighlight(svg, svgId, mol, options.highlightAtomId)
+      : svg;
   } catch {
     return null;
   }
+}
+
+/**
+ * Adds a visible ring around one atom.
+ *
+ * OpenChemLib emits an invisible circle per atom (`id="<svgId>:Atom:<n>"`)
+ * carrying the atom's final drawing coordinates, but has no public
+ * "highlight" option. Reusing that circle's cx/cy keeps the ring aligned
+ * with whatever scale and crop autoCrop chose, without re-deriving the
+ * depictor's transform. The ring is inserted after the depictor's <style>
+ * block so it sits behind the bonds and labels.
+ */
+function addAtomHighlight(
+  svg: string,
+  svgId: string,
+  mol: Molecule,
+  atomId: string,
+): string {
+  const atomIndex = Object.keys(mol.atoms).indexOf(atomId);
+  if (atomIndex < 0) return svg;
+
+  const marker = `id="${svgId}:Atom:${atomIndex}"`;
+  const markerAt = svg.indexOf(marker);
+  if (markerAt < 0) return svg;
+
+  const tagStart = svg.lastIndexOf("<circle", markerAt);
+  const tagEnd = svg.indexOf("/>", markerAt);
+  if (tagStart < 0 || tagEnd < 0) return svg;
+
+  const tag = svg.slice(tagStart, tagEnd + 2);
+  const cx = tag.match(/cx="([^"]+)"/)?.[1];
+  const cy = tag.match(/cy="([^"]+)"/)?.[1];
+  const styleEnd = svg.indexOf("</style>");
+  if (!cx || !cy || styleEnd < 0) return svg;
+
+  // Atom labels grow with the depictor's inflated bond length, so the ring
+  // has to grow with them too; without any label text (a bare carbon
+  // skeleton) a modest fixed radius is enough.
+  const fontSizes = [...svg.matchAll(/font-size="([\d.]+)"/g)].map((m) => Number(m[1]));
+  const radius = fontSizes.length ? Math.max(14, Math.max(...fontSizes) * 0.95) : 16;
+  const insertAt = styleEnd + "</style>".length;
+  const circle =
+    `<circle class="structure-preview__atom-highlight" cx="${cx}" cy="${cy}" ` +
+    `r="${radius.toFixed(1)}" />`;
+
+  return `${svg.slice(0, insertAt)}\n  ${circle}${svg.slice(insertAt)}`;
 }

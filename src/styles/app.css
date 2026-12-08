@@ -5153,6 +5153,7 @@ button.status-bar__constraint:hover {
 
 .vsepr-dialog {
   width: min(680px, 100%);
+  max-height: min(92vh, 760px);
 }
 
 .vsepr-body {
@@ -5248,6 +5249,9 @@ button.status-bar__constraint:hover {
   max-height: 132px;
   overflow-y: auto;
   padding-bottom: 2px;
+  /* The body is a scrolling flex column. Without this the two-line details
+     card and the structure preview squeeze the atom picker to a sliver. */
+  flex-shrink: 0;
 }
 
 .vsepr-atom {
@@ -5297,6 +5301,7 @@ button.status-bar__constraint:hover {
   border-radius: 10px;
   padding: 12px;
   background: var(--bg);
+  flex-shrink: 0;
 }
 
 .vsepr-details__head {
@@ -8629,10 +8634,22 @@ button.status-bar__constraint:hover {
 
 .acidbase-dialog {
   width: min(560px, 100%);
+  max-height: min(92vh, 760px);
 }
 
 .acidbase-body {
   gap: 12px;
+}
+
+/* The pH panel has more rows than the VSEPR one, so the dominant-structure
+   preview is kept shorter: both ionizable-group rows (and their pKa badges)
+   then fit above the fold instead of needing a scroll. */
+.acidbase-body .structure-preview__canvas {
+  min-height: 104px;
+}
+
+.acidbase-body .structure-preview__canvas svg {
+  max-height: 112px;
 }
 
 .acidbase-intro {
@@ -8673,6 +8690,7 @@ button.status-bar__constraint:hover {
   border-radius: 10px;
   padding: 12px;
   background: var(--bg);
+  flex-shrink: 0;
 }
 
 .acidbase-ph__row {
@@ -8739,6 +8757,7 @@ button.status-bar__constraint:hover {
   border-radius: 10px;
   padding: 10px 12px;
   background: var(--panel);
+  flex-shrink: 0;
 }
 
 .acidbase-charge {
@@ -8794,6 +8813,7 @@ button.status-bar__constraint:hover {
   border-radius: 10px;
   padding: 10px 12px;
   background: var(--panel);
+  flex-shrink: 0;
 }
 
 .structure-preview__head {
@@ -8831,9 +8851,19 @@ button.status-bar__constraint:hover {
 
 .structure-preview__canvas svg {
   max-width: 100%;
-  max-height: 180px;
+  max-height: 150px;
   width: auto;
   height: auto;
+}
+
+/* Ring around the atom a panel is currently describing, inserted behind the
+   depictor's bonds and labels by io/structureSvg.ts. */
+.structure-preview__canvas svg .structure-preview__atom-highlight {
+  fill: var(--accent);
+  fill-opacity: 0.16;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-opacity: 0.9;
 }
 
 /* OpenChemLib's depictor writes element colors and black bonds inline.
@@ -8868,6 +8898,7 @@ button.status-bar__constraint:hover {
   gap: 6px;
   max-height: 260px;
   overflow-y: auto;
+  flex-shrink: 0;
 }
 
 .acidbase-section-title {
@@ -8931,9 +8962,14 @@ button.status-bar__constraint:hover {
 }
 
 .acidbase-site__pka {
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 11px;
-  color: var(--ink-soft);
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .acidbase-site__bar {

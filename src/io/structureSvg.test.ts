@@ -19,6 +19,25 @@ describe("moleculeToSvg", () => {
     expect(moleculeToSvg(empty)).toBeNull();
   });
 
+  test("rings the requested atom at the depictor's own coordinates", () => {
+    const mol = molecule("NCC(=O)O");
+    const atomId = Object.keys(mol.atoms)[1];
+    const svg = moleculeToSvg(mol, { highlightAtomId: atomId });
+    expect(svg).toContain("structure-preview__atom-highlight");
+
+    const event = svg!.match(
+      /<circle id="structure-preview:Atom:1"[^>]*cx="([^"]+)" cy="([^"]+)"/,
+    );
+    expect(event).not.toBeNull();
+    expect(svg).toContain(`cx="${event![1]}" cy="${event![2]}"`);
+  });
+
+  test("adds no ring for an unknown highlight id", () => {
+    const svg = moleculeToSvg(molecule("NCC(=O)O"), { highlightAtomId: "missing" });
+    expect(svg).toContain("<svg");
+    expect(svg).not.toContain("structure-preview__atom-highlight");
+  });
+
   test("returns null when an abbreviated group or query atom is present", () => {
     const mol = molecule("CC");
     const atomId = Object.keys(mol.atoms)[0];

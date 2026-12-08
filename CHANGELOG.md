@@ -25,8 +25,8 @@ tagged with it.
   and drawn angles, AXₙEₘ notation, local polarity and each bond's
   electronegativity difference. Counting uses the app's own implicit
   hydrogens and formal charges, so a skeletal drawing works without explicit
-  H atoms; clicking a row selects that atom on the canvas, and a live
-  preview draws the molecule being analysed. When the canvas holds several
+  H atoms; clicking a row selects that atom on the canvas and rings the same
+  atom in the live structure preview. When the canvas holds several
   molecules, a picker scopes the panel to one at a time. Transition metals,
   abbreviations, radicals and dative/haptic bonds are reported as not
   covered instead of guessed at.
@@ -34,9 +34,10 @@ tagged with it.
   recognised ionizable group in the drawing. Carboxylic, sulfonic, sulfuric
   and phosphoric acids, phenols, alcohols, thiols, amines and aromatic
   nitrogen heterocycles are perceived from connectivity, with a typical pKa
-  for each. Rows show the protonated/deprotonated fraction, the dominant form
-  and a charge bar; the summary gives the molecule's average net charge, and
-  fixed charges such as quaternary ammoniums or counter-ions are kept separate.
+  for each. Rows show the group's pKa badge, protonated/deprotonated fraction,
+  dominant form and charge bar; the summary gives the molecule's average net
+  charge, and fixed charges such as quaternary ammoniums or counter-ions are
+  kept separate.
   A live structure preview draws the most abundant protonation state at the
   current pH, labelling the zwitterion when both a deprotonated acid and a
   protonated base are present — so an amino acid visibly walks from cation to
