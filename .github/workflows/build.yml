@@ -533,8 +533,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # This job does not check out the repository, and `gh` otherwise fails
+      # with "fatal: not a git repository" before it ever reaches the API -
+      # which is how the 1.19.1 tag push built and uploaded everything but
+      # left the release a draft. Name the repository explicitly.
       - name: Publish the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.prepare.outputs.tag }}
-        run: gh release edit "$TAG" --draft=false --latest
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

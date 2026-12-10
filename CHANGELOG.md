@@ -5,7 +5,11 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
-## Unreleased
+## 1.20.0
+
+Adds the Analyze teaching panels (practice & check, lab calculator, VSEPR &
+bonding, acid–base / pH and mechanism arrows), keyboard navigation of the
+canvas, and the offline and Spanish-name search fixes below.
 
 ### Teaching
 
