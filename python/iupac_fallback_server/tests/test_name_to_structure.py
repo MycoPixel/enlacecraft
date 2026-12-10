@@ -120,3 +120,39 @@ def test_name_endpoint_contract_unchanged(client: TestClient):
 def test_name_endpoint_empty_smiles_is_400(client: TestClient):
     res = client.post("/name", json={"smiles": "   "})
     assert res.status_code == 400
+
+
+def test_cors_preflight_allows_the_dev_origin(client: TestClient):
+    # The app is a browser page: a JSON POST is not a "simple" request, so
+    # the browser preflights it. Without CORS middleware this used to be a
+    # 405 and every real call looked like "service unavailable" to fetch.
+    res = client.options(
+        "/name-to-structure",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers["access-control-allow-origin"] == "http://localhost:5173"
+    assert "POST" in res.headers["access-control-allow-methods"]
+
+
+def test_cors_header_is_present_on_a_real_post(client: TestClient):
+    res = client.post(
+        "/name-to-structure",
+        json={"name": "ethanol"},
+        headers={"Origin": "http://localhost:5173"},
+    )
+    assert res.status_code == 200
+    assert res.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_foreign_origin_is_still_rejected(client: TestClient):
+    res = client.post(
+        "/name-to-structure",
+        json={"name": "ethanol"},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert res.status_code == 403

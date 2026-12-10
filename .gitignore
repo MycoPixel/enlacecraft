@@ -104,6 +104,7 @@ python/iupac_fallback_server/venv/
 python/iupac_fallback_server/.venv/
 python/iupac_fallback_server/.build-venv/
 python/iupac_fallback_server/__pycache__/
+python/iupac_fallback_server/tests/__pycache__/
 python/iupac_fallback_server/jre-cache/
 
 # Local scratch playground for the aromaticity engine — prints verdicts instead

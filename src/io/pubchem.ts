@@ -14,11 +14,17 @@ import { readLookupCache, writeLookupCache } from "./lookupCache";
  * query like "cafe" or "acido" won't match anything there even though the
  * compound exists — this augments the raw results with the same curated
  * Spanish -> English dictionary fetchCompoundByName's search fallback
- * uses (matched by prefix), and, only if that still finds nothing, one
- * live translation of the whole query re-queried against PubChem. That
- * live-translation step is gated behind "found nothing yet" specifically
- * so it doesn't add a network round-trip to every keystroke — the curated
- * dictionary alone already covers most common names for free.
+ * uses (matched by prefix), then the deterministic Spanish->English
+ * conversion, and only if neither finds anything, one live translation of
+ * the whole query re-queried against PubChem. Those fallbacks are gated
+ * behind "found nothing yet" specifically so they don't add network
+ * round-trips to every keystroke — the curated dictionary and the
+ * deterministic conversion already cover most names for free.
+ *
+ * Results that aren't actual completions of the text being matched are
+ * dropped (see the addCompletion call below): PubChem's fuzzy matcher can
+ * return a barely-related compound for a long systematic name, and
+ * offering that in the dropdown is worse than offering nothing.
  *
  * Deliberately fails silently (returns []) on any error — network hiccups,
  * rate limiting, or a response shape that doesn't match what's expected.
@@ -30,20 +36,57 @@ export async function fetchCompoundSuggestions(query: string, limit = 8): Promis
   const trimmed = query.trim();
   if (!trimmed) return [];
 
-  const suggestions = await fetchAutocomplete(trimmed, limit);
+  const suggestions: string[] = [];
   const addUnique = (name: string) => {
     if (!suggestions.some((s) => s.toLowerCase() === name.toLowerCase())) suggestions.push(name);
   };
+  // PubChem's autocomplete does fuzzy token matching, not just prefix
+  // matching, so a long systematic name can come back with a compound that
+  // merely shares a fragment (a full "8,10-dichloro-…-tetradecane" getting
+  // "...tetramethylbenzene"). Those are worse than no suggestion at all:
+  // the dropdown invites selecting an unrelated compound. Keep only real
+  // completions of the text being matched against, so a fully typed name
+  // simply shows no dropdown and Enter resolves the name as written.
+  const addCompletion = (name: string, against: string) => {
+    if (normalizeText(name).includes(normalizeText(against))) addUnique(name);
+  };
 
+  // Curated dictionary first: exact, no network, and the only source that
+  // understands Spanish. Doing this before autocomplete also means its
+  // trusted translation can't be crowded out by a full page of fuzzy hits.
   for (const en of suggestSpanishDictionaryMatches(trimmed, limit)) {
     if (suggestions.length >= limit) break;
     addUnique(en);
   }
 
+  for (const name of await fetchAutocomplete(trimmed, limit)) {
+    if (suggestions.length >= limit) break;
+    addCompletion(name, trimmed);
+  }
+
   if (suggestions.length === 0 && trimmed.length >= 3) {
-    const translated = await translateSpanishToEnglish(trimmed).catch(() => null);
-    if (translated && normalizeText(translated) !== normalizeText(trimmed)) {
-      for (const name of await fetchAutocomplete(translated, limit)) addUnique(name);
+    // Nothing matched yet: try the deterministic Spanish->English candidates
+    // against PubChem's English-only autocomplete dictionary. Only if the
+    // query has no rule-based translation at all does the generic machine
+    // translation run — it can mangle a systematic name, so it must never
+    // preempt a deterministic guess.
+    const candidates = spanishNameCandidates(trimmed);
+    for (const candidate of candidates) {
+      for (const name of await fetchAutocomplete(candidate, limit)) {
+        if (suggestions.length >= limit) break;
+        addCompletion(name, candidate);
+      }
+      if (suggestions.length > 0) break;
+    }
+
+    if (suggestions.length === 0 && candidates.length === 0) {
+      const translated = await translateSpanishToEnglish(trimmed).catch(() => null);
+      if (translated && normalizeText(translated) !== normalizeText(trimmed)) {
+        for (const name of await fetchAutocomplete(translated, limit)) {
+          if (suggestions.length >= limit) break;
+          addCompletion(name, translated);
+        }
+      }
     }
   }
 

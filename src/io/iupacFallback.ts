@@ -29,13 +29,16 @@
  *    (see /name-to-structure in main.py), which this client imports
  *    through the same importSmiles path a pasted SMILES takes.
  *
- * Optional and silently unavailable by default: unless this service is
- * actually running (`uvicorn main:app --port 8002`, see the README
- * next to it), every call here fails with NETWORK and callers fall back
- * to PubChem's original error message, exactly as if this file didn't
- * exist. Availability is decided by attempting the call and treating
- * failure as "unavailable" — no up-front health probe — the same policy
- * io/iupacLookup.ts has always used for this service.
+ * Optional and unavailable by default unless this service is actually
+ * running (`uvicorn main:app --port 8002`, see the README next to it).
+ * Availability is decided by attempting the call and treating failure as
+ * "unavailable" — no up-front health probe — the same policy
+ * io/iupacLookup.ts has always used for this service. Callers that only
+ * want a molecule use fetchNameToStructureLocal, whose null preserves the
+ * original pubchem error; resolveNameToStructureLocal additionally reports
+ * whether the service was unreachable, so the search UI can tell someone
+ * that a valid systematic name needs the local parser rather than that the
+ * compound doesn't exist.
  */
 
 import type { Molecule } from "../types/chemistry";
@@ -112,6 +115,37 @@ const MAX_NAME_CHARS = 512;
 const NAME_TO_STRUCTURE_TIMEOUT_MS = 2500;
 
 /**
+ * Outcome of a name -> structure attempt against the local service. The
+ * distinction between "unparseable" and "unavailable" matters to the UI:
+ * the first means the service answered and none of the spellings parsed,
+ * while the second means it couldn't be reached at all (usually: not
+ * started), which is actionable advice — systematic names that PubChem
+ * doesn't index can only be resolved locally.
+ */
+export type LocalNameResolution =
+  | { status: "resolved"; molecule: Molecule }
+  | { status: "unparseable" }
+  | { status: "unavailable" };
+
+/**
+ * Same lookup as fetchNameToStructureLocal below, but keeps the reason a
+ * lookup failed. Callers that only care whether a molecule came back can
+ * use the simpler wrapper.
+ */
+export async function resolveNameToStructureLocal(name: string): Promise<LocalNameResolution> {
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.length > MAX_NAME_CHARS) return { status: "unparseable" };
+
+  let reachable = false;
+  for (const candidate of [trimmed, ...spanishNameCandidates(trimmed)]) {
+    const result = await tryNameToStructure(candidate);
+    if (result.status === "resolved") return result;
+    if (result.status !== "unavailable") reachable = true;
+  }
+  return { status: reachable ? "unparseable" : "unavailable" };
+}
+
+/**
  * Resolves a chemical *name* to a structure via the local fallback
  * service's /name-to-structure (OPSIN), parsed into a Molecule through
  * the same importSmiles path a pasted SMILES takes — so whatever lands
@@ -135,18 +169,12 @@ const NAME_TO_STRUCTURE_TIMEOUT_MS = 2500;
  * so this costs an extra request only when the first one already failed.
  */
 export async function fetchNameToStructureLocal(name: string): Promise<Molecule | null> {
-  const trimmed = name.trim();
-  if (!trimmed || trimmed.length > MAX_NAME_CHARS) return null;
-
-  for (const candidate of [trimmed, ...spanishNameCandidates(trimmed)]) {
-    const molecule = await tryNameToStructure(candidate);
-    if (molecule) return molecule;
-  }
-  return null;
+  const result = await resolveNameToStructureLocal(name);
+  return result.status === "resolved" ? result.molecule : null;
 }
 
 /** One /name-to-structure attempt for exactly this spelling. */
-async function tryNameToStructure(name: string): Promise<Molecule | null> {
+async function tryNameToStructure(name: string): Promise<LocalNameResolution> {
   let res: Response;
   try {
     res = await fetch(`${IUPAC_FALLBACK_API_BASE}/name-to-structure`, {
@@ -157,17 +185,24 @@ async function tryNameToStructure(name: string): Promise<Molecule | null> {
     });
   } catch {
     // NETWORK or timeout — both mean "no local fallback available".
-    return null;
+    return { status: "unavailable" };
   }
-  if (!res.ok) return null; // includes the server's 404 "not parseable"
+  if (!res.ok) {
+    // 400/404/422: the service is up and rejected this name. Anything else
+    // means the service itself is unhealthy, which is just as unavailable
+    // from the caller's point of view as a refused connection.
+    const rejected =
+      res.status === 400 || res.status === 404 || res.status === 422;
+    return { status: rejected ? "unparseable" : "unavailable" };
+  }
 
   try {
     const data = (await res.json()) as { smiles?: unknown };
     const smiles = typeof data.smiles === "string" ? data.smiles.trim() : "";
-    if (!smiles) return null;
-    return importSmiles(smiles).molecule;
+    if (!smiles) return { status: "unparseable" };
+    return { status: "resolved", molecule: importSmiles(smiles).molecule };
   } catch {
     // Bad JSON or a SMILES importSmiles rejects — same fail-soft outcome.
-    return null;
+    return { status: "unparseable" };
   }
 }

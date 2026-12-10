@@ -144,3 +144,22 @@ describe("CompoundSearch name → structure fallback", () => {
     expect(urls.every((u) => !u.includes("localhost:8002"))).toBe(true);
   });
 });
+
+describe("CompoundSearch local parser availability", () => {
+  test("says the local parser isn't running when PubChem has no name and the service is unreachable", async () => {
+    mockFetch((url) => {
+      if (url.includes("localhost:8002")) throw new Error("connection refused");
+      return new Response("", { status: 404 }); // every PubChem endpoint: not found
+    });
+
+    await typeQuery(QUERY);
+    await submit();
+
+    const state = useMoleculeStore.getState();
+    expect(Object.keys(state.molecule.atoms).length).toBe(0);
+    const error = container.querySelector(".compound-search__error");
+    expect(error).not.toBeNull();
+    expect(error!.textContent).toContain("local name parser");
+    expect(error!.textContent).toContain("isn't running");
+  });
+});

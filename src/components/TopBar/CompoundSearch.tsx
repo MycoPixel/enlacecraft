@@ -8,7 +8,7 @@ import {
   PubChemError,
   type CompoundIdentifierKind,
 } from "../../io/pubchem";
-import { fetchNameToStructureLocal } from "../../io/iupacFallback";
+import { resolveNameToStructureLocal } from "../../io/iupacFallback";
 import { useT } from "../../i18n/useT";
 
 const SUGGESTION_DEBOUNCE_MS = 250;
@@ -158,21 +158,31 @@ export function CompoundSearch() {
       // network/HTTP failures aren't evidence the name is unresolvable),
       // the optional OPSIN companion service may still parse it into a
       // structure (see io/iupacFallback.ts). Availability is decided by
-      // just attempting the call and treating null as "unavailable" —
-      // the same no-probe policy iupacLookup uses for this service — so
-      // nothing changes when it isn't running and the original error
-      // below stays exactly as it was.
+      // just attempting the call — the same no-probe policy iupacLookup
+      // uses for this service — so nothing changes when it isn't running.
+      // The attempt reports *why* it failed: if the service is unreachable
+      // that's worth saying, since a valid systematic name PubChem doesn't
+      // index can only be resolved there; if it answered but couldn't parse
+      // the name, the original PubChem NOT_FOUND is still the right error.
       const isNameNotFound =
         err instanceof PubChemError && err.code === "NOT_FOUND" && effectiveKind(q) === "name";
       if (isNameNotFound) {
-        const local = await fetchNameToStructureLocal(q);
-        if (local) {
+        const local = await resolveNameToStructureLocal(q);
+        if (local.status === "resolved") {
           // Same insertion path as a PubChem hit, with a status that
           // says where the structure actually came from.
-          importCompound(local);
+          importCompound(local.molecule);
           setStatus(t("search.statusResolvedLocally", { name: q }));
           setQuery("");
           setSuggestions([]);
+          return;
+        }
+        if (local.status === "unavailable") {
+          // PubChem genuinely doesn't have the name, and the only other
+          // resolver isn't running. Say so, rather than the generic
+          // "no compound found" — that would be misleading for a valid
+          // systematic name PubChem simply doesn't index.
+          showError(t("search.errorLocalUnavailable", { name: q }));
           return;
         }
       }

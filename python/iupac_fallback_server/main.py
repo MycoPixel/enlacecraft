@@ -50,6 +50,7 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -62,6 +63,14 @@ ALLOWED_ORIGINS = frozenset([
     "http://127.0.0.1:5173",
     "http://127.0.0.1:4173",
 ])
+
+# The app is a browser page: a JSON POST is not a "simple" request, so the
+# browser sends an OPTIONS preflight and refuses to hand the response to
+# fetch unless the service answers it with Access-Control-Allow-* headers.
+# The manual origin check below only rejects foreign pages; without CORS
+# middleware every legitimate call fails at the preflight (405), which the
+# client can only see as "service unavailable". Mirrors structure3d_server
+# and NMRGraph, which already configure CORS this way.
 
 MAX_REQUEST_BYTES = 25 * 1024 * 1024
 
@@ -86,6 +95,13 @@ async def lifespan(app: FastAPI):
 # startup with "NameError: name 'app' is not defined" before uvicorn ever
 # got a chance to bind a port.
 app = FastAPI(lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(ALLOWED_ORIGINS),
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 
 @app.middleware("http")

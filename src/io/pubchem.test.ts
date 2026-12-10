@@ -5,6 +5,7 @@ import {
   fetchCompoundIdentifiersBySmiles,
   fetchCompoundByName,
   fetchCompoundBySmiles,
+  fetchCompoundSuggestions,
   PubChemError,
 } from "./pubchem";
 import { clearLookupCache } from "./lookupCache";
@@ -310,5 +311,102 @@ describe("fetchCompoundByName Spanish systematic names", () => {
     expect(calls).toHaveLength(3);
     expect(calls[1].url).toContain("mymemory");
     expect(calls[2].url).toContain("/compound/name/aspirin/");
+  });
+});
+
+describe("fetchCompoundSuggestions", () => {
+  function autocompleteResponse(names: string[]): Response {
+    return new Response(
+      JSON.stringify({ dictionary_terms: { compound: names } }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }
+
+  test("keeps real completions of the typed text", async () => {
+    mockFetch((url) => {
+      if (url.includes("/rest/autocomplete/compound/tetradecano/")) {
+        return autocompleteResponse([
+          "Tetradecanoic acid",
+          "1-TETRADECANOL",
+          "Ethyl tetradecanoate",
+          "7-Tetradecanol",
+        ]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const suggestions = await fetchCompoundSuggestions("tetradecano");
+
+    expect(suggestions).toEqual([
+      "Tetradecanoic acid",
+      "1-TETRADECANOL",
+      "Ethyl tetradecanoate",
+      "7-Tetradecanol",
+    ]);
+  });
+
+  test("drops fuzzy matches that aren't completions of a long systematic name", async () => {
+    const name = "8,10-dicloro-3,3,6,7-tetrametil-9,12-difluoro-5,11-diisopropiltetradecano";
+    const calls = mockFetch((url) => {
+      if (url.includes("/rest/autocomplete/compound/")) {
+        // PubChem's fuzzy matcher answers this with a barely-related compound.
+        return autocompleteResponse(["7-chloro-2,3,6,6-tetramethylhept-2-ene"]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await fetchCompoundSuggestions(name)).toEqual([]);
+    // The deterministic Spanish->English conversion is tried, but no generic
+    // machine translation: a rule-based translation already exists.
+    expect(calls.every((c) => !c.url.includes("mymemory"))).toBe(true);
+  });
+
+  test("puts the curated Spanish translation first", async () => {
+    mockFetch((url) => {
+      if (url.includes("/rest/autocomplete/compound/cafe/")) {
+        return autocompleteResponse(["cafestol", "Cafeina"]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const suggestions = await fetchCompoundSuggestions("cafe");
+
+    expect(suggestions[0]).toBe("caffeine");
+    expect(suggestions).toContain("cafestol");
+  });
+
+  test("uses the deterministic conversion against the English dictionary", async () => {
+    const calls = mockFetch((url) => {
+      if (url.includes("/rest/autocomplete/compound/ciclohexanona/")) return autocompleteResponse([]);
+      if (url.includes("/rest/autocomplete/compound/cyclohexanone/")) {
+        return autocompleteResponse(["cyclohexanone", "2-methylcyclohexanone"]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const suggestions = await fetchCompoundSuggestions("ciclohexanona");
+
+    expect(suggestions).toEqual(["cyclohexanone", "2-methylcyclohexanone"]);
+    expect(calls.some((c) => c.url.includes("mymemory"))).toBe(false);
+  });
+
+  test("falls back to machine translation only when no rule-based guess exists", async () => {
+    const calls = mockFetch((url) => {
+      if (url.includes("mymemory")) {
+        return new Response(
+          JSON.stringify({ responseData: { translatedText: "aspirin" }, responseStatus: 200 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/rest/autocomplete/compound/aspirin/")) {
+        return autocompleteResponse(["aspirin", "aspirin-d4"]);
+      }
+      return autocompleteResponse([]);
+    });
+
+    const suggestions = await fetchCompoundSuggestions("xyzabc");
+
+    expect(suggestions).toEqual(["aspirin", "aspirin-d4"]);
+    expect(calls.some((c) => c.url.includes("mymemory"))).toBe(true);
   });
 });

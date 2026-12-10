@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { fetchNameToStructureLocal } from "./iupacFallback";
+import { fetchNameToStructureLocal, resolveNameToStructureLocal } from "./iupacFallback";
 
 /**
  * fetchNameToStructureLocal's own fail-soft contract is what's under
@@ -138,5 +138,50 @@ describe("fetchNameToStructureLocal Spanish names", () => {
     expect(molecule).not.toBeNull();
     expect(calls).toHaveLength(2);
     expect(calls[1].init?.body).toBe(JSON.stringify({ name: "ethyl acetate" }));
+  });
+});
+
+describe("resolveNameToStructureLocal", () => {
+  test("reports a resolved molecule", async () => {
+    mockFetch(() => localOk("CCO"));
+
+    const result = await resolveNameToStructureLocal("ethanol");
+
+    expect(result.status).toBe("resolved");
+    if (result.status === "resolved") expect(Object.keys(result.molecule.atoms).length).toBe(3);
+  });
+
+  test("reports unparseable when the service answered but rejected every spelling", async () => {
+    mockFetch(() => localNotFound());
+
+    expect(await resolveNameToStructureLocal("unobtainium")).toEqual({ status: "unparseable" });
+  });
+
+  test("reports unavailable when the service isn't running", async () => {
+    mockFetch(() => {
+      throw new Error("connection refused");
+    });
+
+    expect(await resolveNameToStructureLocal("ethanol")).toEqual({ status: "unavailable" });
+  });
+
+  test("treats a reachable-but-broken 5xx response as unavailable", async () => {
+    mockFetch(() => new Response("", { status: 503 }));
+
+    expect(await resolveNameToStructureLocal("ethanol")).toEqual({ status: "unavailable" });
+  });
+
+  test("reports unparseable when the response carries no usable SMILES", async () => {
+    mockFetch(() => new Response(JSON.stringify({}), { status: 200 }));
+
+    expect(await resolveNameToStructureLocal("ethanol")).toEqual({ status: "unparseable" });
+  });
+
+  test("reports unparseable for an empty or over-cap name without calling the service", async () => {
+    const calls = mockFetch(() => localOk("CCO"));
+
+    expect(await resolveNameToStructureLocal("   ")).toEqual({ status: "unparseable" });
+    expect(await resolveNameToStructureLocal("a".repeat(513))).toEqual({ status: "unparseable" });
+    expect(calls).toHaveLength(0);
   });
 });
