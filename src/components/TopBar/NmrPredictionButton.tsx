@@ -170,7 +170,25 @@ export function NmrPredictionButton({ variant, label, menuId }: ToolDropdownTrig
     inputGenerationRef.current++;
     setState(null);
     setReportOpen(false);
-  }, [molecule, selected]);
+  }, [molecule]);
+
+  // A new selection is a new input fragment, so it normally discards the
+  // result just like a structure edit. Not while the full report is open,
+  // though: clicking a peak on the report's Spectrum tab deliberately selects
+  // the atoms behind that signal so they can be inspected on the canvas. That
+  // is a way of reading the result, not a request for a different prediction,
+  // and treating it as one invalidated the result and closed the report under
+  // the user's pointer. Reopening the dropdown starts a fresh run for whatever
+  // is selected by then (see onOpen), so no stale result can be shown.
+  useEffect(() => {
+    if (reportOpen) return;
+    inputGenerationRef.current++;
+    setState(null);
+    // reportOpen is read through the render that caused this selection change;
+    // adding it as a dependency would re-run this on close and throw away the
+    // result the user just finished reading.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
 
   /**
    * Ask the main process whether the NMR backend came up.

@@ -19,6 +19,13 @@ const MENU_SELECTOR = [
   ".confirm-popover",
   ".context-menu",
   ".tool-sheet-scrim",
+  // The full-screen NMR and IR reports are opened from within the Analyze
+  // menu, and are portaled themselves — so a click inside one is "outside"
+  // the Analyze dropdown in the DOM. Without these two, every click in a
+  // report closed the parent menu, which unmounted the panel component that
+  // owned the report and made the report vanish under the pointer.
+  ".nmr-report-overlay",
+  ".ir-report-overlay",
 ].join(", ");
 
 export function isInsideAnyMenu(target: EventTarget | null): boolean {

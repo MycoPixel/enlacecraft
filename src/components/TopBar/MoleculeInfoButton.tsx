@@ -45,7 +45,7 @@ export function MoleculeInfoButton({ variant, label, menuId }: ToolDropdownTrigg
   const [open, setOpen] = useState(false);
   const [copiedField, setCopiedField] = useState<null | "smiles" | "inchi" | "inchikey">(null);
   const [inchiState, setInchiState] = useState<InchiState | null>(null);
-  const [coords, setCoords] = useState<{ top: number; right: number } | null>(null);
+  const [coords, setCoords] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
   const btnWrapRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const t = useT();
@@ -68,12 +68,63 @@ export function MoleculeInfoButton({ variant, label, menuId }: ToolDropdownTrigg
     const btn = btnWrapRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
-    setCoords({ top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) });
+    const gap = 6;
+    const margin = 8;
+    // The panel has no fixed height — it grows with descriptors, stereo rows
+    // and schemes — so measure its content once it is mounted, and fall back
+    // to a conservative estimate for the very first pass. scrollHeight
+    // rather than offsetHeight: the latter is already clamped by the
+    // maxHeight applied on the previous pass, which would make the panel look
+    // shorter than its content every time we re-position.
+    const measured = dropdownRef.current?.scrollHeight || 420;
+    const spaceBelow = window.innerHeight - rect.bottom - gap - margin;
+    const spaceAbove = rect.top - gap - margin;
+
+    // This popover is opened from a row near the bottom of the Analyze menu,
+    // not from a top-bar button, so always anchoring upward from the trigger
+    // used to send most of it past the bottom edge of the screen. It scrolls
+    // internally, but the scroll box itself was off-screen — the info was
+    // there and simply unreachable. Place it on whichever side has room
+    // instead, and cap it to that side's available height.
+    const openBelow = measured <= spaceBelow
+      ? true
+      : measured <= spaceAbove
+        ? false
+        : spaceBelow >= spaceAbove;
+
+    const placeBelow = () => {
+      const top = rect.bottom + gap;
+      // Keep a usable floor, but pull the panel up if that floor would push
+      // its bottom past the viewport in a very short window.
+      const maxHeight = Math.max(120, window.innerHeight - top - margin);
+      return {
+        top: Math.min(top, Math.max(margin, window.innerHeight - maxHeight - margin)),
+        maxHeight,
+      };
+    };
+    const placeAbove = () => {
+      const maxHeight = Math.max(120, spaceAbove);
+      return {
+        top: Math.max(margin, rect.top - gap - Math.min(measured, maxHeight)),
+        maxHeight,
+      };
+    };
+    const { top, maxHeight } = openBelow ? placeBelow() : placeAbove();
+
+    setCoords({ top, right: Math.max(margin, window.innerWidth - rect.right), maxHeight });
   };
 
   useLayoutEffect(() => {
     if (open && !isPhone) reposition();
   }, [open, isPhone]);
+
+  // Re-run once the panel has actually mounted, so the place-above/place-below
+  // decision uses its real content height instead of the estimate. The first
+  // pass can't measure it: the portal only mounts after `coords` is set.
+  const hasCoords = coords !== null;
+  useLayoutEffect(() => {
+    if (open && !isPhone && hasCoords) reposition();
+  }, [open, isPhone, hasCoords]);
 
   useEffect(() => {
     if (!open) return;
@@ -167,7 +218,7 @@ export function MoleculeInfoButton({ variant, label, menuId }: ToolDropdownTrigg
               ref={dropdownRef}
               role={isPhone ? "dialog" : undefined}
               aria-modal={isPhone ? true : undefined}
-              style={isPhone ? undefined : { top: coords!.top, right: coords!.right }}
+              style={isPhone ? undefined : { top: coords!.top, right: coords!.right, maxHeight: coords!.maxHeight }}
             >
             <div className="molecule-info__label">
               {selected.size > 0 ? t("moleculeInfo.selection") : t("moleculeInfo.molecule")}

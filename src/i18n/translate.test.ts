@@ -19,6 +19,19 @@ describe("translate", () => {
   test("a string with no placeholders ignores an unused vars object", () => {
     expect(translate("en", "confirm.cancel", { unused: "x" })).toBe("Cancel");
   });
+
+  test("uses the _one/_other plural form selected by count", () => {
+    expect(translate("en", "ir.warnImaginary", { count: 1 })).toContain("1 imaginary mode found");
+    expect(translate("en", "ir.warnImaginary", { count: 2 })).toContain("2 imaginary modes found");
+    expect(translate("es", "ir.warnImaginary", { count: 1 })).toContain("1 modo imaginario");
+    expect(translate("es", "ir.warnImaginary", { count: 3 })).toContain("3 modos imaginarios");
+  });
+
+  test("does not mistake a plain {{count}} placeholder for a plural key", () => {
+    // "ir.timesCount" exists under its own name, so it must win over any
+    // hypothetical "ir.timesCount_one/_other" variant.
+    expect(translate("en", "ir.timesCount", { count: 2 })).toBe("2 × ");
+  });
 });
 
 // The English-fallback branch (translations[lang][key] ?? translations.en[key]

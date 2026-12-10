@@ -169,6 +169,28 @@ describe("NMR prediction result invalidation", () => {
     expect(document.body.querySelector(".nmr-result")).not.toBeNull();
   });
 
+  test("selecting atoms from the open report does not close it", async () => {
+    await openDropdown();
+    await flushPrediction();
+
+    const openReport = document.body.querySelector<HTMLButtonElement>(".nmr-result__view-report");
+    expect(openReport).not.toBeNull();
+    await act(async () => {
+      openReport!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(document.body.querySelector(".nmr-report-overlay")).not.toBeNull();
+
+    // The report's Spectrum tab selects the atoms behind a clicked peak. That
+    // is a way of reading the prediction, so it must not be mistaken for a
+    // new input fragment and invalidate the result (which closed the report
+    // under the pointer).
+    await act(async () => {
+      useMoleculeStore.setState({ selected: new Set(["a1"]) });
+    });
+
+    expect(document.body.querySelector(".nmr-report-overlay")).not.toBeNull();
+  });
+
   test("a prediction resolving after an edit is discarded, not displayed", async () => {
     // A prediction whose promise we control, started before an edit.
     let resolvePrediction!: (value: ReturnType<typeof result>) => void;

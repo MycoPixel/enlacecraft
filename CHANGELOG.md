@@ -5,6 +5,37 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
+## 1.20.1
+
+Fixes the full-screen NMR and IR reports closing when clicked, an off-screen
+Molecule Info popover, and the untranslated imaginary-mode warning on the IR
+panel.
+
+### Analysis reports
+
+- The NMR and IR reports no longer close as soon as anything in them is
+  clicked. They open from rows inside the Analyze menu, but their overlays are
+  portaled elsewhere in the DOM, so the parent menu treated every click in a
+  report as an outside click, closed itself, and unmounted the panel that
+  owned the report.
+- Clicking a peak on the NMR report's Spectrum tab no longer closes the
+  report. That click selects the atoms behind the signal so they can be
+  inspected on the canvas; it was being mistaken for a new prediction input.
+
+### Molecule info
+
+- The popover now opens above its trigger when that is where the room is, and
+  caps itself to the available height. Opened from the Analyze menu it used to
+  start below the bottom of the viewport, leaving most of the panel — including
+  its content scroll box — unreachable.
+
+### IR spectrum
+
+- The imaginary-mode warning now renders its actual sentence instead of the
+  literal key `ir.warnImaginary`. The message is defined as `_one`/`_other`
+  plural forms, but the translation lookup had no plural handling, so any
+  molecule with an imaginary mode (caffeine, for example) showed the raw key.
+
 ## 1.20.0
 
 Adds the Analyze teaching panels (practice & check, lab calculator, VSEPR &
