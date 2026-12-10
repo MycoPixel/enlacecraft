@@ -360,14 +360,23 @@ This is a direct client-side network call (see `io/pubchem.ts`), so:
 
 PubChem's name index is overwhelmingly English (plus IUPAC/CAS names), so a raw
 Spanish query usually 404s. When that happens, `io/compoundTranslate.ts` retries
-once, resolving the name to English via:
+with English guesses, in this order:
 
 1. A small curated dictionary of common compound names (instant, no network, and
    can't produce a wrong chemical translation the way machine translation could) —
    e.g. `cafeína → caffeine`, `ácido acético → acetic acid`, `agua → water`.
-2. A fallback to [MyMemory](https://mymemory.translated.net/) — a free, keyless,
-   CORS-enabled translation API — for names not in the dictionary, so arbitrary
-   Spanish input still has a reasonable shot at resolving.
+2. A deterministic conversion of systematic Spanish IUPAC names
+   (`spanishIupacToEnglish`, the reverse of the English→Spanish rules used for
+   display): suffix/stem spellings (`ciclohexano → cyclohexane`,
+   `butan-2-ona → butan-2-one`) plus the word-order changes for acids, esters
+   and salts (`ácido etanoico → ethanoic acid`, `acetato de etilo → ethyl
+   acetate`). No network. The same conversion is retried against the local
+   OPSIN service, whose grammar is English-only — a Spanish systematic name
+   sent there raw can never parse (except names spelled identically in both
+   languages, like `propan-2-ol`).
+3. A fallback to [MyMemory](https://mymemory.translated.net/) — a free, keyless,
+   CORS-enabled translation API — only if neither rule-based guess resolves,
+   since generic machine translation can mangle a systematic name.
 
 The dictionary lives as a plain object in `ES_TO_EN` in `io/compoundTranslate.ts`;
 extending it (more compounds, other languages) is a one-line-per-entry edit — just

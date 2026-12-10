@@ -80,6 +80,16 @@ tagged with it.
 - PubChem network failures now distinguish a genuine offline state from a
   server that can't be reached, and show "You're offline…" with the cache note
   instead of a generic connection error.
+- Spanish systematic IUPAC names now resolve to structures through the local
+  OPSIN backend and PubChem alike. Previously the raw Spanish name was sent
+  to OPSIN (whose grammar is English-only, so only names spelled identically
+  in both languages could parse) and PubChem got at most one machine-translated
+  guess. A deterministic Spanish→English conversion (`spanishIupacToEnglish`:
+  suffix/stem spellings plus acid/ester/salt word order) is now retried after
+  the raw name fails at both services, ahead of generic machine translation —
+  e.g. `ácido 2-metilpropanoico → 2-methylpropanoic acid`,
+  `acetato de etilo → ethyl acetate`, `ciclohexanona → cyclohexanone`. Names
+  the rules don't recognise are left unchanged and fall through as before.
 
 ## 1.19.1
 
