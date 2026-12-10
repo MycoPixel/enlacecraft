@@ -378,6 +378,13 @@ with English guesses, in this order:
    CORS-enabled translation API — only if neither rule-based guess resolves,
    since generic machine translation can mangle a systematic name.
 
+PubChem doesn't index every valid systematic name. When a name lookup still
+fails after the steps above, the search box asks the local OPSIN service
+(`python/iupac_fallback_server/`, port 8002) to parse it into a structure — the
+same companion service the IUPAC-naming panel uses. That service must be
+running for this path to work; without it the search reports that the local
+name parser isn't running rather than pretending the name doesn't exist.
+
 The dictionary lives as a plain object in `ES_TO_EN` in `io/compoundTranslate.ts`;
 extending it (more compounds, other languages) is a one-line-per-entry edit — just
 add more `langpair` fallbacks in the same file to support additional languages

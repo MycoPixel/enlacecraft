@@ -90,6 +90,18 @@ tagged with it.
   e.g. `ácido 2-metilpropanoico → 2-methylpropanoic acid`,
   `acetato de etilo → ethyl acetate`, `ciclohexanona → cyclohexanone`. Names
   the rules don't recognise are left unchanged and fall through as before.
+- The local OPSIN service is now reachable from the browser at all. Its JSON
+  endpoints never answered the CORS preflight (an `OPTIONS` request got a
+  405), so every call from the app failed before OPSIN ran and the UI reported
+  "no compound found" even while the service was up. It now configures CORS
+  the same way the 3D and NMR backends already do.
+- Compound-name autocomplete no longer offers barely-related fuzzy matches for
+  a long systematic name (a full `…diisopropyltetradecane` used to come back
+  with an unrelated `…tetramethylbenzene`): only real completions are kept,
+  and the deterministic Spanish→English conversion is preferred over generic
+  machine translation. When PubChem has no such compound and the local parser
+  isn't running, the search error now says that explicitly instead of a bare
+  "no compound found".
 
 ## 1.19.1
 
