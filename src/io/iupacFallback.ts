@@ -40,6 +40,7 @@
 
 import type { Molecule } from "../types/chemistry";
 import { importSmiles } from "./smilesImport";
+import { spanishNameCandidates } from "./compoundTranslate";
 
 const IUPAC_FALLBACK_API_BASE = "http://localhost:8002";
 
@@ -124,17 +125,34 @@ const NAME_TO_STRUCTURE_TIMEOUT_MS = 2500;
  * survive import. The caller (CompoundSearch's name search) treats null
  * as "no local fallback" and keeps the original PubChem error, so the
  * service being absent changes nothing for anyone who hasn't set it up.
+ *
+ * Spanish systematic names get a second attempt in English: OPSIN's grammar
+ * is English-only, so a name like "ciclohexano" or "ácido etanoico" can never
+ * parse as written (only names spelled identically in both languages, like
+ * "propan-2-ol", survive). After the raw name fails, the deterministic
+ * Spanish->English conversion in compoundTranslate.ts is tried the same way
+ * — the raw attempt always goes first and alone succeeds for English names,
+ * so this costs an extra request only when the first one already failed.
  */
 export async function fetchNameToStructureLocal(name: string): Promise<Molecule | null> {
   const trimmed = name.trim();
   if (!trimmed || trimmed.length > MAX_NAME_CHARS) return null;
 
+  for (const candidate of [trimmed, ...spanishNameCandidates(trimmed)]) {
+    const molecule = await tryNameToStructure(candidate);
+    if (molecule) return molecule;
+  }
+  return null;
+}
+
+/** One /name-to-structure attempt for exactly this spelling. */
+async function tryNameToStructure(name: string): Promise<Molecule | null> {
   let res: Response;
   try {
     res = await fetch(`${IUPAC_FALLBACK_API_BASE}/name-to-structure`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: trimmed }),
+      body: JSON.stringify({ name }),
       signal: AbortSignal.timeout(NAME_TO_STRUCTURE_TIMEOUT_MS),
     });
   } catch {

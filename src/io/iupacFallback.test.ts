@@ -110,3 +110,33 @@ describe("fetchNameToStructureLocal", () => {
     expect(calls[0].init?.body).toBe(JSON.stringify({ name: "ethanol" }));
   });
 });
+
+describe("fetchNameToStructureLocal Spanish names", () => {
+  test("retries a Spanish systematic name in its English conversion", async () => {
+    const calls = mockFetch((_url, init) => {
+      const { name } = JSON.parse(String(init?.body ?? "{}")) as { name?: string };
+      return name === "ethanoic acid" ? localOk("CC(=O)O") : localNotFound();
+    });
+
+    const molecule = await fetchNameToStructureLocal("ácido etanoico");
+
+    expect(molecule).not.toBeNull();
+    expect(Object.keys(molecule!.atoms).length).toBe(4); // C-C(=O)-O
+    expect(calls).toHaveLength(2);
+    expect(calls[0].init?.body).toBe(JSON.stringify({ name: "ácido etanoico" }));
+    expect(calls[1].init?.body).toBe(JSON.stringify({ name: "ethanoic acid" }));
+  });
+
+  test("converts a Spanish ester name for the local service", async () => {
+    const calls = mockFetch((_url, init) => {
+      const { name } = JSON.parse(String(init?.body ?? "{}")) as { name?: string };
+      return name === "ethyl acetate" ? localOk("CCOC(C)=O") : localNotFound();
+    });
+
+    const molecule = await fetchNameToStructureLocal("acetato de etilo");
+
+    expect(molecule).not.toBeNull();
+    expect(calls).toHaveLength(2);
+    expect(calls[1].init?.body).toBe(JSON.stringify({ name: "ethyl acetate" }));
+  });
+});

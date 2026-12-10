@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { approximateSpanishIupacName } from "./compoundTranslate";
+import { approximateSpanishIupacName, spanishIupacToEnglish, spanishNameCandidates } from "./compoundTranslate";
 
 describe("approximateSpanishIupacName", () => {
   test("translates a simple ester", () => {
@@ -142,5 +142,94 @@ describe("approximateSpanishIupacName", () => {
       expect(result).not.toContain(" and ");
       expect(result).toContain(" y ");
     });
+  });
+});
+
+describe("spanishIupacToEnglish", () => {
+  test.each([
+    ["etanol", "ethanol"],
+    ["metanol", "methanol"],
+    ["propan-2-ol", "propan-2-ol"],
+    ["butan-2-ol", "butan-2-ol"],
+    ["hexan-1-amina", "hexan-1-amine"],
+    ["metano", "methane"],
+    ["etano", "ethane"],
+    ["hexano", "hexane"],
+    ["ciclohexano", "cyclohexane"],
+    ["ciclohexeno", "cyclohexene"],
+    ["butan-2-ona", "butan-2-one"],
+    ["ciclohexanona", "cyclohexanone"],
+    ["propino", "propyne"],
+    ["aminoacido", "aminoacido"],
+    ["fenol", "phenol"],
+    ["anilina", "aniline"],
+    ["piridina", "pyridine"],
+    ["furano", "furan"],
+    ["naftaleno", "naphthalene"],
+    ["benzaldehído", "benzaldehyde"],
+    ["estireno", "styrene"],
+    ["benceno", "benzene"],
+  ])("converts %s -> %s", (es, en) => {
+    expect(spanishIupacToEnglish(es)).toBe(en);
+  });
+
+  test("converts substituted and fused names", () => {
+    expect(spanishIupacToEnglish("1-cloro-4-metilbenceno")).toBe("1-chloro-4-methylbenzene");
+    expect(spanishIupacToEnglish("1-etil-4-metilciclohexano")).toBe("1-ethyl-4-methylcyclohexane");
+    expect(spanishIupacToEnglish("4-t-butil-1-etilciclohexano")).toBe("4-t-butyl-1-ethylcyclohexane");
+    expect(spanishIupacToEnglish("2-metilhexano")).toBe("2-methylhexane");
+    expect(spanishIupacToEnglish("1,2-dicloroetano")).toBe("1,2-dichloroethane");
+    expect(spanishIupacToEnglish("tert-butilbenceno")).toBe("tert-butylbenzene");
+  });
+
+  test("converts acids, with the word order reversed", () => {
+    expect(spanishIupacToEnglish("ácido etanoico")).toBe("ethanoic acid");
+    expect(spanishIupacToEnglish("ácido 2-metilpropanoico")).toBe("2-methylpropanoic acid");
+    expect(spanishIupacToEnglish("ácido cloroacetico")).toBe("chloroacetic acid");
+  });
+
+  test("converts esters, with the alkyl group first", () => {
+    expect(spanishIupacToEnglish("acetato de etilo")).toBe("ethyl acetate");
+    expect(spanishIupacToEnglish("etanoato de etilo")).toBe("ethyl ethanoate");
+    expect(spanishIupacToEnglish("butanoato de metilo")).toBe("methyl butanoate");
+  });
+
+  test("converts salts and oxides, cation first", () => {
+    expect(spanishIupacToEnglish("cloruro de sodio")).toBe("sodium chloride");
+    expect(spanishIupacToEnglish("sulfato de cobre(ii)")).toBe("copper(ii) sulfate");
+    expect(spanishIupacToEnglish("hidróxido de sodio")).toBe("sodium hydroxide");
+    expect(spanishIupacToEnglish("óxido de hierro(iii)")).toBe("iron(iii) oxide");
+  });
+
+  test("does not mistake a salt for an ester", () => {
+    expect(spanishIupacToEnglish("acetato de sodio")).toBe("sodium acetate");
+  });
+
+  test("converts multi-component names joined with 'y'", () => {
+    expect(spanishIupacToEnglish("etanol y metanol")).toBe("ethanol and methanol");
+  });
+
+  test("leaves already-English and unrecognised names unchanged", () => {
+    expect(spanishIupacToEnglish("ethanol")).toBe("ethanol");
+    expect(spanishIupacToEnglish("cyclohexane")).toBe("cyclohexane");
+    expect(spanishIupacToEnglish("unobtainium")).toBe("unobtainium");
+  });
+
+  test("prefers the curated dictionary for common names", () => {
+    expect(spanishIupacToEnglish("cafeína")).toBe("caffeine");
+    expect(spanishIupacToEnglish("ácido acético")).toBe("acetic acid");
+  });
+});
+
+describe("spanishNameCandidates", () => {
+  test("offers the dictionary and conversion guesses for a Spanish name", () => {
+    expect(spanishNameCandidates("ácido etanoico")).toEqual(["ethanoic acid"]);
+    expect(spanishNameCandidates("cafeína")).toEqual(["caffeine"]);
+  });
+
+  test("offers nothing when the name converts to itself", () => {
+    expect(spanishNameCandidates("ethanol")).toEqual([]);
+    expect(spanishNameCandidates("propan-2-ol")).toEqual([]);
+    expect(spanishNameCandidates("unobtainium")).toEqual([]);
   });
 });

@@ -274,3 +274,41 @@ describe("offline handling and recent-lookup cache", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("fetchCompoundByName Spanish systematic names", () => {
+  test("retries PubChem with the deterministic English conversion", async () => {
+    const calls = mockFetch((url) => {
+      if (url.includes("etanoico")) return new Response("", { status: 404 });
+      return sdfResponse();
+    });
+
+    const result = await fetchCompoundByName("ácido etanoico");
+
+    expect(result.resolvedName).toBe("ethanoic acid");
+    expect(result.translatedFrom).toBe("ácido etanoico");
+    expect(calls).toHaveLength(2);
+    expect(calls[1].url).toContain("/compound/name/ethanoic%20acid/");
+    // No machine-translation request: the rule-based conversion resolved it.
+    expect(calls.some((c) => c.url.includes("mymemory"))).toBe(false);
+  });
+
+  test("still falls back to machine translation when no rule-based guess resolves", async () => {
+    const calls = mockFetch((url) => {
+      if (url.includes("mymemory")) {
+        return new Response(
+          JSON.stringify({ responseData: { translatedText: "aspirin" }, responseStatus: 200 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/compound/name/xyzabc/")) return new Response("", { status: 404 });
+      return sdfResponse();
+    });
+
+    const result = await fetchCompoundByName("xyzabc");
+
+    expect(result.resolvedName).toBe("aspirin");
+    expect(calls).toHaveLength(3);
+    expect(calls[1].url).toContain("mymemory");
+    expect(calls[2].url).toContain("/compound/name/aspirin/");
+  });
+});

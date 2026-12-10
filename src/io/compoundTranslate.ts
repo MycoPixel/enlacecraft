@@ -375,6 +375,231 @@ export function approximateSpanishIupacName(englishName: string): string {
   return applyChemistryRules(trimmed);
 }
 
+/**
+ * Spanish element/cation words that differ from the English ones, looked up
+ * only as whole words (a standalone name like "sodio", or the cation half of
+ * a salt name like "cloruro de sodio"). Never applied to a hyphen fragment:
+ * the "cloro" in "1-cloro-4-metilbenceno" is the substituent *chloro*, not
+ * the element chlorine.
+ */
+const ES_TO_EN_ELEMENTS: Record<string, string> = {
+  sodio: "sodium",
+  potasio: "potassium",
+  calcio: "calcium",
+  magnesio: "magnesium",
+  aluminio: "aluminium",
+  hierro: "iron",
+  cobre: "copper",
+  plata: "silver",
+  oro: "gold",
+  mercurio: "mercury",
+  estano: "tin",
+  plomo: "lead",
+  hidrogeno: "hydrogen",
+  oxigeno: "oxygen",
+  nitrogeno: "nitrogen",
+  carbono: "carbon",
+  silicio: "silicon",
+  boro: "boron",
+  fluor: "fluorine",
+  azufre: "sulfur",
+  fosforo: "phosphorus",
+  cromo: "chromium",
+  manganeso: "manganese",
+  niquel: "nickel",
+};
+
+/** Stem spellings that differ throughout a name, longest/most-specific first.
+ * These are the reverse of applyChemistryRules' English->Spanish rules, plus
+ * the stems that English writes with letters Spanish drops (ph/th/y/h). */
+const ES_STEM_SUBS: [string, string][] = [
+  ["benzaldehido", "benzaldehyde"],
+  ["tiofeno", "thiophene"],
+  ["bencil", "benzyl"],
+  ["estireno", "styrene"],
+  ["fenil", "phenyl"],
+  ["alil", "allyl"],
+  ["naft", "naphth"],
+  ["bencen", "benzen"],
+  ["ciclo", "cyclo"],
+  ["fosf", "phosph"],
+  ["hidroxi", "hydroxy"],
+  ["carboxi", "carboxy"],
+  ["metil", "methyl"],
+  ["etil", "ethyl"],
+  ["propil", "propyl"],
+  ["butil", "butyl"],
+  ["pentil", "pentyl"],
+  ["hexil", "hexyl"],
+  ["heptil", "heptyl"],
+  ["octil", "octyl"],
+  ["nonil", "nonyl"],
+  ["decil", "decyl"],
+  ["undecil", "undecyl"],
+  ["dodecil", "dodecyl"],
+  ["acetil", "acetyl"],
+  ["cloro", "chloro"],
+  ["yod", "iod"],
+  ["fenol", "phenol"],
+];
+
+/**
+ * Converts one hyphen-delimited fragment (no spaces, no hyphens) of a Spanish
+ * IUPAC name to its English spelling: stem substitutions first, then the
+ * word-final suffix rules (-ano -> -ane, -ona -> -one, -ina -> -ine, ...).
+ * Locant-only fragments ("2", "1,3") contain no letters and pass through.
+ */
+function convertSpanishFragment(fragment: string): string {
+  let s = fragment;
+  if (!/[a-z]/.test(s)) return s;
+  if (s === "terc") return "tert";
+  // Before the "hidroxi" stem rule below can turn this into "hydroxydo".
+  if (s.endsWith("hidroxido")) return s.replace(/hidroxido$/, "hydroxide");
+
+  for (const [from, to] of ES_STEM_SUBS) s = s.split(from).join(to);
+
+  // Heterocyclic parent hydrides whose -o is part of the English name too,
+  // so the generic -ano -> -ane rule below must not see them.
+  if (/(furano|pirano)$/.test(s)) {
+    return s.replace(/furano$/, "furan").replace(/pirano$/, "pyran");
+  }
+
+  // "piridina" -> "pyridine" starts here; "tio..." -> "thio...".
+  s = s.replace(/(^|\d)pir/, "$1pyr").replace(/(^|\d)tio/, "$1thio");
+  // English writes the first two chain stems with an h Spanish drops:
+  // metano -> methane, etanol -> ethanol, dicloroetano -> dichloroethane.
+  s = s.replace(/metan/g, "methan").replace(/etan/g, "ethan");
+
+  if (s.endsWith("carbonitrilo")) s = s.replace(/carbonitrilo$/, "carbonitrile");
+  else if (s.endsWith("nitrilo")) s = s.replace(/nitrilo$/, "nitrile");
+  else if (s.endsWith("amida")) s = s.replace(/amida$/, "amide");
+  else if (s.endsWith("cloruro")) s = s.replace(/cloruro$/, "chloride");
+  else if (s.endsWith("uro")) s = s.replace(/uro$/, "ide");
+  else if (s.endsWith("ato")) s = s.replace(/ato$/, "ate");
+  else if (s.endsWith("ito")) s = s.replace(/ito$/, "ite");
+  // Only the oxide family takes -ido -> -ide; generic Spanish adjectives
+  // ending in "-ido" (aminoacido, sustituido) are not anion names.
+  else if (s.endsWith("oxido")) s = s.replace(/oxido$/, "oxide");
+  else if (s.endsWith("oso")) s = s.replace(/oso$/, "ous");
+  else if (s.endsWith("ico")) s = s.replace(/ico$/, "ic");
+  else if (s.endsWith("ica")) s = s.replace(/ica$/, "ic");
+  else if (s.endsWith("ina")) s = s.replace(/ina$/, "ine");
+  else if (s.endsWith("ona")) s = s.replace(/ona$/, "one");
+  // Only chain-stem -ino is the alkyne suffix; "amino"/"imino" are not.
+  else if (s.endsWith("ino") && /(met|et|prop|but|pent|hex|hept|oct|non|dec|undec|dodec)ino$/.test(s)) {
+    s = s.replace(/ino$/, "yne");
+  } else if (s.endsWith("ano")) s = s.replace(/ano$/, "ane");
+  else if (s.endsWith("eno")) s = s.replace(/eno$/, "ene");
+
+  // Any remaining substituent still ending in Spanish "-il" (vinil, and
+  // longer chains the stem list above didn't name) takes English "-yl".
+  if (s.endsWith("il")) s = s.replace(/il$/, "yl");
+  return s;
+}
+
+/** Converts one space-delimited token, hyphen fragment by hyphen fragment. */
+function convertSpanishToken(token: string): string {
+  const element = ES_TO_EN_ELEMENTS[token];
+  if (element) return element;
+  return token.split("-").map(convertSpanishFragment).join("-");
+}
+
+function convertSpanishWords(text: string): string {
+  return text.split(" ").map(convertSpanishToken).join(" ");
+}
+
+/**
+ * Deterministic Spanish -> English conversion of a systematic (IUPAC-style)
+ * name, for feeding PubChem and the local OPSIN service — both of which only
+ * understand English names. This is the reverse of
+ * approximateSpanishIupacName above, plus the structural word-order changes
+ * that direction handles specially (and their inverses here):
+ *
+ *  - esters: "acetato de etilo" -> "ethyl acetate",
+ *    "butanoato de metilo" -> "methyl butanoate"
+ *  - acids: "ácido etanoico" -> "ethanoic acid",
+ *    "ácido 2-metilpropanoico" -> "2-methylpropanoic acid"
+ *  - salts: "cloruro de sodio" -> "sodium chloride",
+ *    "sulfato de cobre(ii)" -> "copper(ii) sulfate"
+ *  - multi-component: "etanol y metanol" -> "ethanol and methanol"
+ *
+ * Best-effort by design, like its forward counterpart: it covers the regular
+ * spelling differences (suffixes, stems, accents) and the constructions
+ * above, and simply leaves anything it doesn't recognise unchanged (after
+ * accent stripping), so the caller can try it as one candidate among others
+ * and keep the raw name's own attempt. It is only ever used *after* the raw
+ * name has already failed, never instead of it.
+ */
+export function spanishIupacToEnglish(input: string): string {
+  const normalized = normalizeText(input);
+  if (!normalized) return normalized;
+
+  const dictionary = lookupSpanishDictionary(normalized);
+  if (dictionary) return dictionary;
+
+  if (/\s+y\s+/.test(normalized)) {
+    return normalized
+      .split(/\s+y\s+/)
+      .map((part) => spanishIupacToEnglish(part))
+      .join(" and ");
+  }
+
+  // Esters: "<acyl>ato de <alkyl>ilo". The alkyl half must really end in
+  // "-ilo" (metilo, etilo, fenilo...); a salt like "acetato de sodio" has an
+  // "-io" cation instead and falls through to the salt rule below.
+  const ester = /^(\S+ato)\s+de\s+(\S*ilo)$/.exec(normalized);
+  if (ester) {
+    const acyl = convertSpanishToken(ester[1]);
+    // "metilo" -> stem "metil" -> "methyl"; "terc-butilo" -> "tert-butyl".
+    const alkyl = convertSpanishWords(ester[2].slice(0, -1));
+    return `${alkyl} ${acyl}`;
+  }
+
+  const acid = /^acido\s+(.+)$/.exec(normalized);
+  if (acid) return `${convertSpanishWords(acid[1])} acid`;
+
+  // Salts and oxides: "<anion> de <cation>" reverses word order in English.
+  const salt = /^(\S+)\s+de\s+(.+)$/.exec(normalized);
+  if (salt) {
+    const anion = convertSpanishToken(salt[1]);
+    const cation = salt[2]
+      .split(" ")
+      .map((word) => {
+        if (word === "amonio") return "ammonium";
+        const withState = /^([a-z]+)(\(.*\))?$/.exec(word);
+        const element = withState ? ES_TO_EN_ELEMENTS[withState[1]] : undefined;
+        if (withState && element) return `${element}${withState[2] ?? ""}`;
+        return convertSpanishToken(word);
+      })
+      .join(" ");
+    return `${cation} ${anion}`;
+  }
+
+  return convertSpanishWords(normalized);
+}
+
+/**
+ * English guesses worth retrying a failed Spanish name lookup with, in order:
+ * the curated dictionary first (exact, trusted), then the deterministic
+ * systematic conversion. Empty when the query converts to itself (already
+ * English, or nothing recognisable) — callers have always tried the raw name
+ * first, so there is nothing new to attempt.
+ */
+export function spanishNameCandidates(query: string): string[] {
+  const candidates: string[] = [];
+  const seen = new Set<string>();
+  const push = (candidate: string | null) => {
+    if (!candidate) return;
+    const key = normalizeText(candidate);
+    if (!key || key === normalizeText(query) || seen.has(key)) return;
+    seen.add(key);
+    candidates.push(candidate);
+  };
+  push(lookupSpanishDictionary(query));
+  push(spanishIupacToEnglish(query));
+  return candidates;
+}
+
 /** Live fallback translation via MyMemory (free, no API key, CORS-enabled). */
 export async function translateSpanishToEnglish(query: string): Promise<string | null> {
   try {

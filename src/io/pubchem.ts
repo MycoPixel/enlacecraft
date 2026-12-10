@@ -1,6 +1,6 @@
 import type { Molecule } from "../types/chemistry";
 import { importMol } from "./molfile";
-import { lookupSpanishDictionary, normalizeText, suggestSpanishDictionaryMatches, translateSpanishToEnglish } from "./compoundTranslate";
+import { normalizeText, spanishNameCandidates, suggestSpanishDictionaryMatches, translateSpanishToEnglish } from "./compoundTranslate";
 import { readLookupCache, writeLookupCache } from "./lookupCache";
 
 /**
@@ -272,16 +272,39 @@ export async function fetchCompoundByName(query: string): Promise<CompoundLookup
     // errors should surface immediately rather than triggering more requests.
     if (!(err instanceof PubChemError) || err.code !== "NOT_FOUND") throw err;
 
-    const guess = lookupSpanishDictionary(trimmed) ?? (await translateSpanishToEnglish(trimmed).catch(() => null));
-    if (!guess || normalizeText(guess) === normalizeText(trimmed)) throw err;
-
-    try {
-      sdf = await fetchSDFRaw(guess, "name");
-      translatedFrom = trimmed;
-      resolvedName = guess;
-    } catch {
-      throw err; // surface the original not-found rather than the retry's error
+    // Retry with English guesses, cheapest/most reliable first: the curated
+    // dictionary and the deterministic systematic Spanish->English
+    // conversion (spanishNameCandidates, no network), and only if neither
+    // resolves, the generic machine translation — which can mangle a
+    // systematic name, so it should never preempt a rule-based guess. Every
+    // failure still surfaces the original NOT_FOUND, as before.
+    const guesses = spanishNameCandidates(trimmed);
+    let solvedSdf: string | null = null;
+    let solvedName: string | null = null;
+    for (const guess of guesses) {
+      try {
+        solvedSdf = await fetchSDFRaw(guess, "name");
+        solvedName = guess;
+        break;
+      } catch {
+        // Try the next guess.
+      }
     }
+    if (!solvedSdf) {
+      const translated = await translateSpanishToEnglish(trimmed).catch(() => null);
+      if (translated && normalizeText(translated) !== normalizeText(trimmed)) {
+        try {
+          solvedSdf = await fetchSDFRaw(translated, "name");
+          solvedName = translated;
+        } catch {
+          // Fall through to the original error below.
+        }
+      }
+    }
+    if (!solvedSdf || !solvedName) throw err;
+    sdf = solvedSdf;
+    translatedFrom = trimmed;
+    resolvedName = solvedName;
   }
 
   const molecule = importMol(sdf);
