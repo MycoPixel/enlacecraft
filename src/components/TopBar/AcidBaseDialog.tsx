@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 import { useMoleculeStore } from "../../store/useMoleculeStore";
 import { useT } from "../../i18n/useT";
 import {
@@ -36,6 +36,96 @@ function chargeTone(value: number): string {
   return "neutral";
 }
 
+/** Two decimals is enough for any pKa a textbook exercise uses, while
+ *  keeping the row compact. Whole-ish values stay short ("4.5", "12.35"). */
+function formatPKa(value: number): string {
+  return String(Number(value.toFixed(2)));
+}
+
+interface PKaEditorProps {
+  site: EvaluatedAcidBaseSite;
+  atomTag: string;
+  overridden: boolean;
+  onCommit: (value: number | null) => void;
+}
+
+/**
+ * A small editable pKa field for one ionizable group.
+ *
+ * The draft is local until blur or Enter, so typing "12.5" is one undo step
+ * rather than four. Escape cancels the edit without closing the dialog
+ * (the dialog's document-level Escape handler is stopped here).
+ */
+function PKaEditor({ site, atomTag, overridden, onCommit }: PKaEditorProps) {
+  const t = useT();
+  const [draft, setDraft] = useState(() => formatPKa(site.pKa));
+  const cancelled = useRef(false);
+
+  const commit = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      setDraft(formatPKa(site.pKa));
+      return;
+    }
+    const raw = draft.trim().replace(",", ".");
+    const value = Number(raw);
+    if (raw === "" || !Number.isFinite(value) || value < -10 || value > 30) {
+      setDraft(formatPKa(site.pKa));
+      return;
+    }
+    const rounded = Math.round(value * 100) / 100;
+    if (Math.abs(rounded - site.pKa) < 0.0001) {
+      setDraft(formatPKa(site.pKa));
+      return;
+    }
+    onCommit(rounded);
+  };
+
+  const hint = overridden
+    ? t("acidBase.pKaCustomHint", { value: formatPKa(site.defaultPKa) })
+    : t("acidBase.pKaDefaultHint", { value: formatPKa(site.defaultPKa) });
+
+  return (
+    <div className="acidbase-site__pka-edit">
+      <span className="acidbase-site__pka-label">pKa</span>
+      <div className="acidbase-site__pka-row">
+        <input
+          className={`acidbase-site__pka-input${overridden ? " acidbase-site__pka-input--custom" : ""}`}
+          type="number"
+          min={-10}
+          max={30}
+          step="any"
+          value={draft}
+          title={hint}
+          aria-label={t("acidBase.pKaEdit", { atom: atomTag })}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              e.stopPropagation();
+              cancelled.current = true;
+              e.currentTarget.blur();
+            }
+          }}
+        />
+        {overridden && (
+          <button
+            type="button"
+            className="acidbase-site__pka-reset"
+            title={t("acidBase.resetPKa", { value: formatPKa(site.defaultPKa) })}
+            aria-label={t("acidBase.resetPKa", { value: formatPKa(site.defaultPKa) })}
+            onClick={() => onCommit(null)}
+          >
+            <RotateCcw size={13} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Acid–base / pH explorer: a pH slider over the drawing's recognised
  * ionizable groups, showing each group's protonation state and the
@@ -49,9 +139,11 @@ function chargeTone(value: number): string {
 export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
   const t = useT();
   const setSelected = useMoleculeStore((s) => s.setSelected);
+  const setAtomAcidBasePKa = useMoleculeStore((s) => s.setAtomAcidBasePKa);
   const { scopes, scope, index: scopeIndex, choose: chooseScope } = useMoleculeScope();
   const molecule = scope?.molecule ?? null;
   const [pH, setPH] = useState(7.4);
+  const [selectedSiteId, setSelectedSiteId] = useState<string | null>(null);
 
   const analysis = useMemo(
     () => (molecule ? analyzeAcidBase(molecule) : { status: "empty" as const }),
@@ -61,9 +153,17 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
     () => (analysis.status === "ok" ? evaluateAcidBase(analysis, pH) : null),
     [analysis, pH],
   );
-  const previewSvg = useMemo(
-    () => (molecule && state ? moleculeToSvg(protonationStateAt(molecule, state)) : null),
+  const activeSite = state?.sites.find((site) => site.id === selectedSiteId) ?? null;
+  const previewMolecule = useMemo(
+    () => (molecule && state ? protonationStateAt(molecule, state) : null),
     [molecule, state],
+  );
+  const previewSvg = useMemo(
+    () =>
+      previewMolecule
+        ? moleculeToSvg(previewMolecule, { highlightAtomId: activeSite?.atomId ?? null })
+        : null,
+    [previewMolecule, activeSite?.atomId],
   );
   // A zwitterion is the teaching headline for amino acids: one group has
   // lost a proton while another has gained one, so the molecule is neutral
@@ -90,6 +190,7 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
   }, [onClose]);
 
   const selectSite = (site: EvaluatedAcidBaseSite) => {
+    setSelectedSiteId(site.id);
     setSelected(new Set([site.atomId]));
   };
 
@@ -183,42 +284,58 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
                       site.type === "acid" ? site.fractionDeprotonated : site.fractionProtonated;
                     const percent = Math.round(chargedFraction * 100);
                     const tag = `${molecule?.atoms[site.atomId]?.element ?? "?"}${atomIndex.get(site.atomId) ?? ""}`;
+                    const overridden = typeof molecule?.atoms[site.atomId]?.acidBasePKa === "number";
+                    const isActive = site.id === activeSite?.id;
                     return (
-                      <button
+                      <div
                         key={site.id}
-                        type="button"
-                        className={`acidbase-site acidbase-site--${site.type}`}
-                        title={t("acidBase.siteHint", { atom: tag })}
-                        onClick={() => selectSite(site)}
+                        className={`acidbase-site acidbase-site--${site.type}${isActive ? " acidbase-site--active" : ""}`}
                       >
-                        <span className="acidbase-site__tag">{tag}</span>
-                        <span className="acidbase-site__body">
-                          <span className="acidbase-site__top">
-                            <span className="acidbase-site__kind">{t(`acidBase.kind.${site.kind}`)}</span>
-                            <span className="acidbase-site__pka">
-                              {t("acidBase.pKa", { value: site.pKa.toFixed(1) })}
+                        <button
+                          type="button"
+                          className="acidbase-site__main"
+                          title={t("acidBase.siteHint", { atom: tag })}
+                          aria-pressed={isActive}
+                          onClick={() => selectSite(site)}
+                        >
+                          <span className="acidbase-site__tag">{tag}</span>
+                          <span className="acidbase-site__body">
+                            <span className="acidbase-site__top">
+                              <span className="acidbase-site__kind">
+                                {t(`acidBase.kind.${site.kind}`)}
+                                {overridden && (
+                                  <span className="acidbase-site__custom">{t("acidBase.custom")}</span>
+                                )}
+                              </span>
+                            </span>
+                            <span className="acidbase-site__bar">
+                              <span
+                                className="acidbase-site__bar-fill"
+                                style={{ width: `${Math.min(100, Math.max(0, chargedFraction * 100))}%` }}
+                              />
+                            </span>
+                            <span className="acidbase-site__bottom">
+                              <span>
+                                {site.type === "acid"
+                                  ? t("acidBase.percentDeprotonated", { value: percent })
+                                  : t("acidBase.percentProtonated", { value: percent })}
+                              </span>
+                              <span className="acidbase-site__form">
+                                {site.type === "acid"
+                                  ? site.dominant === "deprotonated" ? "A⁻" : "HA"
+                                  : site.dominant === "protonated" ? "BH⁺" : "B"}
+                              </span>
                             </span>
                           </span>
-                          <span className="acidbase-site__bar">
-                            <span
-                              className="acidbase-site__bar-fill"
-                              style={{ width: `${Math.min(100, Math.max(0, chargedFraction * 100))}%` }}
-                            />
-                          </span>
-                          <span className="acidbase-site__bottom">
-                            <span>
-                              {site.type === "acid"
-                                ? t("acidBase.percentDeprotonated", { value: percent })
-                                : t("acidBase.percentProtonated", { value: percent })}
-                            </span>
-                            <span className="acidbase-site__form">
-                              {site.type === "acid"
-                                ? site.dominant === "deprotonated" ? "A⁻" : "HA"
-                                : site.dominant === "protonated" ? "BH⁺" : "B"}
-                            </span>
-                          </span>
-                        </span>
-                      </button>
+                        </button>
+                        <PKaEditor
+                          key={`${site.id}:${site.pKa}`}
+                          site={site}
+                          atomTag={tag}
+                          overridden={overridden}
+                          onCommit={(value) => setAtomAcidBasePKa(site.atomId, value)}
+                        />
+                      </div>
                     );
                   })}
                 </div>

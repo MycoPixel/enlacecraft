@@ -145,6 +145,14 @@ export interface Atom {
    */
   stereoGroup?: { type: "and" | "or"; groupId: number };
   /**
+   * User override for this atom's ionizable-group pKa, shown and edited in
+   * the acid–base/pH panel. Only read when the atom is the proton-bearing
+   * atom of a recognised site (engine/acidBase.ts); absent means use the
+   * group's typical value. Stored on the atom so it travels with copy/paste,
+   * undo and project save/load without a separate override map to prune.
+   */
+  acidBasePKa?: number;
+  /**
    * Query atom properties for structure searching (element list, charge,
    * hydrogen count, etc.). Not used for normal drawing — only for query
    * structures exported to formats that support them (MDL query, SMARTS).

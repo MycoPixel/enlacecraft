@@ -70,6 +70,59 @@ describe("analyzeAcidBase", () => {
     expect(analysisOf("C[NH3+]").sites[0]).toMatchObject({ kind: "amine", type: "base" });
   });
 
+  test("treats amidines and guanidines as one conjugated base, not several amines", () => {
+    expect(analysisOf("CC(=N)N").sites).toHaveLength(1);
+    expect(analysisOf("CC(=N)N").sites[0]).toMatchObject({
+      kind: "amidine",
+      type: "base",
+      pKa: 12.4,
+    });
+
+    expect(analysisOf("NC(=N)N").sites).toHaveLength(1);
+    expect(analysisOf("NC(=N)N").sites[0]).toMatchObject({
+      kind: "guanidine",
+      type: "base",
+      pKa: 13.6,
+    });
+
+    // N-alkylguanidines (arginine's side chain) are slightly less basic
+    // than the parent, and benzamidine less basic than an aliphatic amidine.
+    expect(analysisOf("CNC(=N)N").sites[0]).toMatchObject({ kind: "guanidine", pKa: 12.5 });
+    expect(analysisOf("c1ccccc1C(=N)N").sites[0]).toMatchObject({ kind: "amidine", pKa: 11.6 });
+  });
+
+  test("recognises an already-protonated guanidinium as one site", () => {
+    const analysis = analysisOf("[NH2+]=C(N)N");
+    expect(analysis.sites).toHaveLength(1);
+    expect(analysis.sites[0]).toMatchObject({ kind: "guanidine", type: "base" });
+  });
+
+  test("counts arginine's side chain as one guanidine site plus its alpha-amine", () => {
+    const analysis = analysisOf("NC(CCCNC(=N)N)C(=O)O");
+    expect(analysis.sites).toHaveLength(3);
+    expect(analysis.sites.filter((s) => s.type === "base")).toHaveLength(2);
+    expect(analysis.sites.find((s) => s.kind === "guanidine")).toMatchObject({
+      type: "base",
+      pKa: 12.5,
+      defaultPKa: 12.5,
+    });
+  });
+
+  test("uses a per-atom pKa override while keeping the typical value", () => {
+    const mol = molecule("CN");
+    const amine = okAnalysis(mol).sites[0];
+    const overridden: Molecule = {
+      ...mol,
+      atoms: {
+        ...mol.atoms,
+        [amine.atomId]: { ...mol.atoms[amine.atomId], acidBasePKa: 6.5 },
+      },
+    };
+    const site = okAnalysis(overridden).sites[0];
+    expect(site.pKa).toBe(6.5);
+    expect(site.defaultPKa).toBe(9.8);
+  });
+
   test("recognises pyridine-like nitrogens and skips pyrrole-like ones", () => {
     expect(analysisOf("n1ccccc1").sites[0]).toMatchObject({ kind: "pyridine", pKa: 5.2 });
     expect(analysisOf("c1ncc[nH]1").sites[0]).toMatchObject({ kind: "imidazole", pKa: 6.0 });
@@ -138,6 +191,18 @@ describe("evaluateAcidBase", () => {
     expect(stateAt("CN", 14).netCharge).toBeLessThan(0.001);
   });
 
+  test("arginine is about +1 at blood pH and +2 at acidic pH", () => {
+    expect(stateAt("NC(CCCNC(=N)N)C(=O)O", 7.4).netCharge).toBeCloseTo(1, 1);
+    expect(stateAt("NC(CCCNC(=N)N)C(=O)O", 1.5).netCharge).toBeGreaterThan(1.8);
+    expect(stateAt("NC(CCCNC(=N)N)C(=O)O", 12.5).netCharge).toBeLessThan(-0.4);
+  });
+
+  test("an amidine is one base, not an amine plus an unavailable imine", () => {
+    const state = stateAt("CC(=N)N", 2);
+    expect(state.sites).toHaveLength(1);
+    expect(state.netCharge).toBeCloseTo(1, 2);
+  });
+
   test("phosphate averages about −1.6 at blood pH", () => {
     expect(stateAt("OP(=O)(O)O", 7.4).netCharge).toBeCloseTo(-1.61, 1);
   });
@@ -176,6 +241,30 @@ describe("protonationStateAt", () => {
     // The drawing itself must not be rewritten by a preview.
     expect(mol.atoms[analysis.sites.find((site) => site.type === "base")!.atomId].charge).toBe(0);
     expect(mol.atoms[analysis.sites.find((site) => site.type === "acid")!.atomId].charge).toBe(0);
+  });
+
+  test("protonates only one nitrogen of arginine's guanidine side chain", () => {
+    const mol = molecule("NC(CCCNC(=N)N)C(=O)O");
+    const preview = protonationStateAt(mol, evaluateAcidBase(okAnalysis(mol), 7.4));
+    const positiveNitrogens = Object.values(preview.atoms).filter(
+      (atom) => atom.element === "N" && atom.charge === 1,
+    );
+    // alpha-ammonium + guanidinium; the two other guanidine nitrogens stay
+    // neutral instead of being protonated as independent amines.
+    expect(positiveNitrogens).toHaveLength(2);
+    expect(preview.atoms[okAnalysis(mol).sites.find((s) => s.kind === "guanidine")!.atomId].charge).toBe(1);
+
+    const acidic = protonationStateAt(mol, evaluateAcidBase(okAnalysis(mol), 1.5));
+    expect(
+      Object.values(acidic.atoms).filter((atom) => atom.element === "N" && atom.charge === 1),
+    ).toHaveLength(2);
+    expect(acidic.atoms[okAnalysis(mol).sites.find((s) => s.kind === "carboxylicAcid")!.atomId].charge).toBe(0);
+
+    const basic = protonationStateAt(mol, evaluateAcidBase(okAnalysis(mol), 13));
+    expect(
+      Object.values(basic.atoms).filter((atom) => atom.element === "N" && atom.charge > 0),
+    ).toHaveLength(0);
+    expect(basic.atoms[okAnalysis(mol).sites.find((s) => s.kind === "carboxylicAcid")!.atomId].charge).toBe(-1);
   });
 
   test("removes an explicitly drawn proton when deprotonating", () => {

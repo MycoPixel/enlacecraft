@@ -12,7 +12,10 @@ import { findRings, isKekulizedRing } from "./aromaticRings";
  *
  * ## What is modelled
  *
- * Each recognised group is a monoprotic site with a typical textbook pKa.
+ * Each recognised group is a monoprotic site with a typical textbook pKa
+ * (overridable per site in the panel). Amidine and guanidine C(=N)N groups
+ * are treated as one conjugated base, not as an amine plus an unreachable
+ * imine; this is what keeps arginine's side chain monoprotic.
  * For an acid site (carboxylic acid, phenol, ...), the protonated form is
  * neutral and the deprotonated form is −1. For a base site (an amine, a
  * pyridine-like nitrogen, ...), the protonated form is +1 and the
@@ -51,6 +54,8 @@ export type AcidBaseSiteKind =
   | "alcohol"
   | "thiol"
   | "thiophenol"
+  | "amidine"
+  | "guanidine"
   | "amine"
   | "aniline"
   | "pyridine"
@@ -69,8 +74,11 @@ export interface AcidBaseSite {
   type: "acid" | "base";
   /** The atom that carries the proton/charge (O, S or N). */
   atomId: string;
-  /** Typical pKa of the conjugate acid. */
+  /** pKa of the conjugate acid, after any user override. */
   pKa: number;
+  /** The recognised group's typical pKa, before any user override. This is
+   *  what the panel resets to and can show as a hint while editing. */
+  defaultPKa: number;
   /** 1-based deprotonation stage for polyprotic groups (phosphate,
    *  sulfuric acid), for display only. */
   stage?: number;
@@ -136,6 +144,7 @@ function makeSite(
     type,
     atomId,
     pKa,
+    defaultPKa: pKa,
     ...(stage ? { stage } : {}),
   };
 }
@@ -267,9 +276,12 @@ export function analyzeAcidBase(mol: Molecule): AcidBaseAnalysis {
 
   const sites: AcidBaseSite[] = [];
   const claimed = new Set<string>();
-  const addSite = (site: AcidBaseSite) => {
+  /** Records a site and claims every atom that belongs to it, so later
+   *  passes cannot reinterpret e.g. the other nitrogens of a guanidine as
+   *  independent amines. */
+  const addSite = (site: AcidBaseSite, memberAtomIds: readonly string[] = [site.atomId]) => {
     sites.push(site);
-    claimed.add(site.atomId);
+    for (const atomId of memberAtomIds) claimed.add(atomId);
   };
 
   // ---- Acids with a central atom first, so their oxygens are claimed
@@ -387,6 +399,84 @@ export function analyzeAcidBase(mol: Molecule): AcidBaseAnalysis {
     }
   }
 
+  // ---- Amidine and guanidine bases. ----
+  //
+  // A C(=N)N fragment is one conjugated base, not an ordinary amine plus an
+  // unreachable imine. Treating the single-bonded NH2 groups as independent
+  // amines (the generic pass below) over-protonates arginine: it gains two
+  // protons on the guanidine instead of one. The proton belongs on the imine
+  // nitrogen, so that is the site this pass reports and claims the whole
+  // group against later passes.
+
+  for (const atomId of atomIds) {
+    const atom = mol.atoms[atomId];
+    if (atom.element !== "C" || atom.group || atom.queryProps) continue;
+    if (aromaticAtoms.has(atomId)) continue;
+    const neighbours = neighbourMap.get(atomId) ?? [];
+    if (hasOpaqueNeighbour(neighbours)) continue;
+    // An amide/urea carbon already has its double bond to O or S; leave it
+    // to the ordinary (non-basic) nitrogen rules.
+    if (neighbours.some((n) => n.bond.order === 2 && (n.atom.element === "O" || n.atom.element === "S"))) {
+      continue;
+    }
+
+    const doubleNs = neighbours.filter((n) => n.bond.order === 2 && n.atom.element === "N");
+    if (doubleNs.length !== 1) continue;
+    const allNs = neighbours.filter((n) => n.atom.element === "N");
+    const singleNs = neighbours.filter(
+      (n) => n.bond.order === 1 && n.atom.element === "N" && n.atom.charge === 0,
+    );
+    // Guanidine has three nitrogens (one imine, two amino); amidine has two
+    // (one imine, one amino). Anything else is outside this simple model.
+    if (singleNs.length !== allNs.length - 1) continue;
+    if (allNs.length !== 2 && allNs.length !== 3) continue;
+    if (allNs.some((n) => aromaticAtoms.has(n.atom.id) || n.atom.group || n.atom.queryProps)) {
+      continue;
+    }
+    if (allNs.some((n) => claimed.has(n.atom.id))) continue;
+
+    // The central guanidine carbon has no other heavy substituent; an
+    // amidine carbon may carry one carbon substituent. Both keep the two
+    // single-bonded nitrogens out of other double bonds, so this really is a
+    // conjugated C(=N)N group rather than a coincidental neighbour.
+    const nonNitrogenHeavy = heavyNeighbours(neighbours).filter((n) => n.atom.element !== "N");
+    if (allNs.length === 3 && nonNitrogenHeavy.length > 0) continue;
+    if (allNs.length === 2 && nonNitrogenHeavy.length > 1) continue;
+    let valid = true;
+    for (const nitrogen of singleNs) {
+      const nitrogenNeighbours = neighbourMap.get(nitrogen.atom.id) ?? [];
+      if (nitrogenNeighbours.some((n) => n.bond.order !== 1)) {
+        valid = false;
+        break;
+      }
+    }
+    if (!valid) continue;
+
+    const guanidine = allNs.length === 3;
+    // An already-protonated guanidinium may carry the +1 on its imine
+    // nitrogen (the usual Lewis form). Follow that atom so changing pH
+    // removes the proton from the same place the drawing shows it.
+    const target = allNs.find((n) => n.atom.charge === 1)?.atom ?? doubleNs[0].atom;
+    const substituted = singleNs.some(
+      (n) => heavyNeighbours(neighbourMap.get(n.atom.id) ?? []).length > 1,
+    );
+    const attachedToAromatic = neighbours.some(
+      (n) => n.atom.element === "C" && aromaticAtoms.has(n.atom.id),
+    );
+    const pKa = guanidine
+      ? substituted
+        ? 12.5
+        : 13.6
+      : attachedToAromatic
+        ? 11.6
+        : 12.4;
+
+    addSite(
+      makeSite(guanidine ? "guanidine" : "amidine", "base", target.id, pKa),
+      allNs.map((n) => n.atom.id),
+    );
+  }
+
   // ---- Amines that are not in an aromatic ring. ----
 
   for (const atomId of atomIds) {
@@ -483,6 +573,15 @@ export function analyzeAcidBase(mol: Molecule): AcidBaseAnalysis {
   let fixedCharge = 0;
   for (const atom of Object.values(mol.atoms)) {
     if (!siteAtoms.has(atom.id)) fixedCharge += atom.charge;
+  }
+
+  // A per-atom pKa override is a teaching aid, not a change to the drawing:
+  // it replaces the group's typical value while defaultPKa keeps the reset
+  // target visible. Invalid values are ignored rather than trusted here;
+  // project import already rejects them at the boundary.
+  for (const site of sites) {
+    const override = mol.atoms[site.atomId]?.acidBasePKa;
+    if (typeof override === "number" && Number.isFinite(override)) site.pKa = override;
   }
 
   sites.sort(

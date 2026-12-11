@@ -856,6 +856,9 @@ interface MoleculeStore {
   resetRotation: () => void;
   setContextMenu: (m: { x: number; y: number; atomId: string | null; bondId: string | null } | null) => void;
   setAtomHighlightColor: (id: string, color: string | null) => void;
+  /** Sets (or, passed null, clears) Atom.acidBasePKa — the acid–base
+   * panel's per-site pKa override. One undo step. */
+  setAtomAcidBasePKa: (id: string, pKa: number | null) => void;
   /** Toggles Atom.ignoreValence for one atom — see its doc comment. */
   toggleAtomIgnoreValence: (id: string) => void;
   setBondHighlightColor: (id: string, color: string | null) => void;
@@ -2106,6 +2109,7 @@ export const useMoleculeStore = create<MoleculeStore>((set, get) => {
     },
     setContextMenu: (m) => set({ contextMenu: m }),
     setAtomHighlightColor: (id, color) => commit((mol) => M.setAtomHighlight(mol, id, color)),
+    setAtomAcidBasePKa: (id, pKa) => commit((mol) => M.setAtomAcidBasePKa(mol, id, pKa)),
     toggleAtomIgnoreValence: (id) => commit((mol) => {
       const a = mol.atoms[id];
       if (!a) return mol;

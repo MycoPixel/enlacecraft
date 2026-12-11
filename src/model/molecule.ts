@@ -262,6 +262,14 @@ export function setAtomHighlight(mol: Molecule, id: string, color: string | null
   return { ...mol, atoms: { ...mol.atoms, [id]: { ...a, highlightColor: color ?? undefined } } };
 }
 
+/** Sets (or, passed null, clears) an atom's acid–base pKa override — see
+ * Atom.acidBasePKa's doc comment. */
+export function setAtomAcidBasePKa(mol: Molecule, id: string, pKa: number | null): Molecule {
+  const a = mol.atoms[id];
+  if (!a) return mol;
+  return { ...mol, atoms: { ...mol.atoms, [id]: { ...a, acidBasePKa: pKa ?? undefined } } };
+}
+
 /** Sets (or clears) an atom's Atom.ignoreValence flag — see its own doc comment. */
 export function setAtomIgnoreValence(mol: Molecule, id: string, value: boolean): Molecule {
   const a = mol.atoms[id];

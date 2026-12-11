@@ -5,6 +5,20 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
+## Unreleased
+
+### Acid–base / pH
+
+- Treat amidines and guanidines as a single conjugated base instead of an
+  amine plus a separate imine. Arginine now has one protonated side-chain
+  nitrogen, about +1 net charge at blood pH and +2 at acidic pH, instead of
+  being over-protonated as several independent amines.
+- Make each ionizable group's pKa editable in the panel, with the typical
+  value shown as the reset target. Overrides are stored on the atom, undoable,
+  and preserved in project files and autosaves.
+- Highlight the selected site's atom inside the panel's structure preview,
+  not only on the canvas behind the dialog.
+
 ## 1.20.1
 
 Fixes the full-screen NMR and IR reports closing when clicked, an off-screen

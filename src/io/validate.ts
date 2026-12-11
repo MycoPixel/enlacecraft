@@ -282,6 +282,7 @@ const ATOM_SPEC: Spec<Atom> = {
   mapNumber: integer(0, 9_999),
   mapNumberOffsetX: OFFSET,
   mapNumberOffsetY: OFFSET,
+  acidBasePKa: finite(-10, 30),
   ignoreValence: flag,
   stereoGroup: stereoGroupParser,
   queryProps: atomQueryPropsParser,

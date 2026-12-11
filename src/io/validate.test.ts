@@ -93,6 +93,20 @@ describe("sanitizeMolecule", () => {
     expect(report.fixedFields).toBe(3);
   });
 
+  test("keeps a valid acid–base pKa override and drops an invalid one", () => {
+    const report = newRepairReport();
+    const mol = sanitizeMolecule({
+      atoms: {
+        a1: atom("a1", 0, 0, "N", { acidBasePKa: 12.5 }),
+        a2: atom("a2", 0, 0, "N", { acidBasePKa: 99 }),
+      },
+      bonds: {},
+    }, report);
+    expect(mol.atoms.a1.acidBasePKa).toBe(12.5);
+    expect(mol.atoms.a2.acidBasePKa).toBeUndefined();
+    expect(report.fixedFields).toBe(1);
+  });
+
   test("highlight colours must be plain hex — nothing that could break out of an attribute", () => {
     const mol = sanitizeMolecule({
       atoms: {
