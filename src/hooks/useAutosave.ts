@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useMoleculeStore } from "../store/useMoleculeStore";
 import { saveAutosaveSnapshot, loadAutosaveSnapshot, hasAnyContent } from "../io/autosave";
 import { useT } from "../i18n/useT";
+import { applyReactionLinkFromLocation } from "../io/reactionLinkImport";
 
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 
@@ -15,6 +16,36 @@ const AUTOSAVE_DEBOUNCE_MS = 1500;
 export function useAutosave(enabled = true) {
   const t = useT();
   const restoreAttempted = useRef(false);
+
+  // A `#reaction=` link (see io/reactionLink.ts) is applied once the previous
+  // session is back, so the new row lands beside the restored drawing instead
+  // of being replaced by it. Runs after restoreAttempted is set, which makes
+  // the autosave subscription below pick the new row up.
+  const applyReactionLink = () => {
+    const state = useMoleculeStore.getState();
+    const outcome = applyReactionLinkFromLocation(state.buildReaction);
+    switch (outcome.kind) {
+      case "none":
+        break;
+      case "built": {
+        const counts = { reactants: String(outcome.reactants), products: String(outcome.products) };
+        state.setStatus(
+          outcome.source
+            ? t("status.reactionLinkBuilt", { ...counts, source: outcome.source })
+            : t("status.reactionLinkBuiltAnon", counts)
+        );
+        break;
+      }
+      case "too-large":
+        state.setStatus(t("status.reactionLinkTooLarge"));
+        break;
+      case "structure":
+        state.setStatus(t("status.reactionLinkStructure", { smiles: outcome.smiles }));
+        break;
+      default:
+        state.setStatus(t("status.reactionLinkInvalid"));
+    }
+  };
 
   useEffect(() => {
     if (!enabled) return;
@@ -38,6 +69,7 @@ export function useAutosave(enabled = true) {
         useMoleculeStore.getState().setStatus(t("autosave.unreadable"));
       }
       restoreAttempted.current = true;
+      applyReactionLink();
     })();
     return () => { cancelled = true; };
     // Runs once at startup only — intentionally not re-running if the

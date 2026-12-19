@@ -7,6 +7,18 @@ tagged with it.
 
 ## Unreleased
 
+### Open a reaction from a link
+
+- Opening `<app>/#reaction=<token>` now builds a one-step reaction (reactants,
+  forward arrow, products, optional coefficients) on the canvas, using the same
+  Reaction Builder as the toolbar. The reaction lands beside whatever the
+  restored session already holds, and the fragment is removed afterwards so a
+  reload does not add it twice. Meant for other pages that want to hand over a
+  structure scheme, such as Metabolica's "Open in EnlaceCraft" button. Links are
+  treated as untrusted input: a closed JSON shape with hard limits, and the
+  structures still go through the normal SMILES import. See "Opening a reaction
+  from a link" in the README.
+
 ### Acid–base / pH
 
 - Treat amidines and guanidines as a single conjugated base instead of an

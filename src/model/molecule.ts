@@ -792,6 +792,11 @@ export function insertMolecule(
       charge: a.charge,
       chargeOffsetX: a.chargeOffsetX ?? 0,
       chargeOffsetY: a.chargeOffsetY ?? 0,
+      // Shorthand/placeholder labels ("CoA", "R", "Ph") are part of what the
+      // atom *is*; without them a `*` imported from SMILES would turn into a
+      // bare carbon and the structure would silently change meaning.
+      ...(a.group ? { group: a.group } : {}),
+      ...(a.groupFormula ? { groupFormula: a.groupFormula } : {}),
     };
     newAtomIds.push(newId);
   }

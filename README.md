@@ -437,6 +437,28 @@ frame.
 
 <br/>
 
+## Opening a reaction from a link
+
+A page can hand EnlaceCraft a one-step reaction through the URL fragment, with
+no server and no iframe: `https://<app>/#reaction=<token>`. The token is
+URL-safe base64 of this JSON (everything outside the fragment is untouched):
+
+```json
+{ "v": 1, "source": "Metabolica",
+  "reactants": [{ "s": "OC(=O)CC(=O)C(=O)O" }, { "s": "CC(=O)S*", "l": "CoA" }],
+  "products":  [{ "s": "OC(=O)CC(O)(CC(=O)O)C(=O)O", "c": "2" }] }
+```
+
+`s` is the SMILES, `c` an optional coefficient (`2`, `1/2`) and `l` the text
+shown for a `*` atom (`CoA`, `ACP`; plain `R` when omitted). Up to 8 structures
+per side. The editor builds the row with the Reaction Builder, below any
+restored drawing, and then clears the fragment. A malformed or oversized link
+adds nothing and says so in the status bar. Only the web build reads these
+links (the desktop app has no public URL to be linked to). The format lives in
+`src/io/reactionLink.ts`.
+
+<br/>
+
 ## ONLYOFFICE plugin
 
 `onlyoffice-plugin/` is a bundled `.plugin` that opens EnlaceCraft in a window
