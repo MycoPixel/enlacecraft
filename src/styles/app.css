@@ -8709,7 +8709,7 @@ button.status-bar__constraint:hover {
 }
 
 /* On a wide screen the panel uses two columns: controls and ionizable groups
-   on the right, and the dominant structure on the left with the height that
+   on the right, and the structure preview on the left with the height that
    the whole panel's content needs. The DOM keeps pH controls, then preview,
    then groups so a narrow screen still reads in that order. */
 .acidbase-layout {
@@ -8733,7 +8733,54 @@ button.status-bar__constraint:hover {
 
 .acidbase-preview-col {
   grid-area: preview;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   min-width: 0;
+}
+
+.acidbase-preview-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.acidbase-form-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  padding: 2px;
+  background: var(--bg);
+}
+
+.acidbase-form-toggle__btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.acidbase-form-toggle__btn:hover {
+  background: var(--accent-soft);
+}
+
+.acidbase-form-toggle__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.acidbase-form-toggle__btn--active,
+.acidbase-form-toggle__btn--active:hover {
+  background: var(--accent);
+  color: var(--panel);
 }
 
 .acidbase-sites-col {

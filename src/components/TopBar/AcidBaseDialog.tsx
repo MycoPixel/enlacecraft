@@ -7,6 +7,7 @@ import {
   analyzeAcidBase,
   evaluateAcidBase,
   protonationStateAt,
+  type AcidBasePreviewForm,
   type EvaluatedAcidBaseSite,
 } from "../../engine/acidBase";
 import { moleculeToSvg } from "../../io/structureSvg";
@@ -132,9 +133,10 @@ function PKaEditor({ site, atomTag, overridden, onCommit }: PKaEditorProps) {
  * molecule's average net charge.
  *
  * The site perception and Henderson–Hasselbalch arithmetic live in
- * engine/acidBase.ts; this dialog only chooses a pH, formats the fractions,
- * and lets a row select the atom it describes on the canvas. Results are
- * read-only: the drawing is never rewritten to match the predicted state.
+ * engine/acidBase.ts; this dialog only chooses a pH and a preview form,
+ * formats the fractions, and lets a row select the atom it describes on the
+ * canvas. Results are read-only: the drawing is never rewritten to match
+ * the predicted state.
  */
 export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
   const t = useT();
@@ -143,6 +145,7 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
   const { scopes, scope, index: scopeIndex, choose: chooseScope } = useMoleculeScope();
   const molecule = scope?.molecule ?? null;
   const [pH, setPH] = useState(7.4);
+  const [previewForm, setPreviewForm] = useState<AcidBasePreviewForm>("protonated");
   const [selectedSiteId, setSelectedSiteId] = useState<string | null>(null);
 
   const analysis = useMemo(
@@ -155,8 +158,8 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
   );
   const activeSite = state?.sites.find((site) => site.id === selectedSiteId) ?? null;
   const previewMolecule = useMemo(
-    () => (molecule && state ? protonationStateAt(molecule, state) : null),
-    [molecule, state],
+    () => (molecule && state ? protonationStateAt(molecule, state, previewForm) : null),
+    [molecule, state, previewForm],
   );
   const previewSvg = useMemo(
     () =>
@@ -165,13 +168,6 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
         : null,
     [previewMolecule, activeSite?.atomId],
   );
-  // A zwitterion is the teaching headline for amino acids: one group has
-  // lost a proton while another has gained one, so the molecule is neutral
-  // overall but carries both charges.
-  const isZwitterion =
-    !!state &&
-    state.sites.some((site) => site.type === "acid" && site.dominant === "deprotonated") &&
-    state.sites.some((site) => site.type === "base" && site.dominant === "protonated");
 
   // Stable 1-based drawing order, the same "O3, N7" convention used by the
   // stereo and VSEPR panels. Not an IUPAC locant.
@@ -266,12 +262,44 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
               </div>
 
               <div className="acidbase-preview-col">
+                <div className="acidbase-preview-toolbar">
+                  <span className="acidbase-section-title">{t("acidBase.previewForm")}</span>
+                  <div
+                    className="acidbase-form-toggle"
+                    role="group"
+                    aria-label={t("acidBase.previewForm")}
+                  >
+                    <button
+                      type="button"
+                      className={`acidbase-form-toggle__btn${previewForm === "protonated" ? " acidbase-form-toggle__btn--active" : ""}`}
+                      aria-pressed={previewForm === "protonated"}
+                      onClick={() => setPreviewForm("protonated")}
+                    >
+                      {t("acidBase.formProtonated")}
+                    </button>
+                    <button
+                      type="button"
+                      className={`acidbase-form-toggle__btn${previewForm === "deprotonated" ? " acidbase-form-toggle__btn--active" : ""}`}
+                      aria-pressed={previewForm === "deprotonated"}
+                      onClick={() => setPreviewForm("deprotonated")}
+                    >
+                      {t("acidBase.formDeprotonated")}
+                    </button>
+                  </div>
+                </div>
                 <StructurePreview
-                  title={t("acidBase.previewCaption", { pH: pH.toFixed(1) })}
-                  alt={t("acidBase.previewAlt", { pH: pH.toFixed(1) })}
+                  title={
+                    previewForm === "protonated"
+                      ? t("acidBase.previewProtonated")
+                      : t("acidBase.previewDeprotonated")
+                  }
+                  alt={
+                    previewForm === "protonated"
+                      ? t("acidBase.previewProtonatedAlt")
+                      : t("acidBase.previewDeprotonatedAlt")
+                  }
                   svg={previewSvg}
                   unavailable={t("acidBase.previewUnavailable")}
-                  badge={isZwitterion ? t("acidBase.zwitterion") : null}
                 />
               </div>
 

@@ -267,6 +267,28 @@ describe("protonationStateAt", () => {
     expect(basic.atoms[okAnalysis(mol).sites.find((s) => s.kind === "carboxylicAcid")!.atomId].charge).toBe(-1);
   });
 
+  test("can force all sites into the protonated or deprotonated form", () => {
+    const mol = molecule("NCC(=O)O");
+    const state = evaluateAcidBase(okAnalysis(mol), 7.4);
+    const amineId = state.sites.find((site) => site.type === "base")!.atomId;
+    const acidId = state.sites.find((site) => site.type === "acid")!.atomId;
+
+    const protonated = protonationStateAt(mol, state, "protonated");
+    expect(protonated.atoms[amineId].charge).toBe(1);
+    expect(protonated.atoms[acidId].charge).toBe(0);
+
+    const deprotonated = protonationStateAt(mol, state, "deprotonated");
+    expect(deprotonated.atoms[amineId].charge).toBe(0);
+    expect(deprotonated.atoms[acidId].charge).toBe(-1);
+
+    // The caller's drawing and the pH-dependent default stay untouched.
+    expect(mol.atoms[amineId].charge).toBe(0);
+    expect(mol.atoms[acidId].charge).toBe(0);
+    const dominant = protonationStateAt(mol, state);
+    expect(dominant.atoms[amineId].charge).toBe(1);
+    expect(dominant.atoms[acidId].charge).toBe(-1);
+  });
+
   test("removes an explicitly drawn proton when deprotonating", () => {
     const mol = molecule("CC(=O)O");
     const analysis = okAnalysis(mol);

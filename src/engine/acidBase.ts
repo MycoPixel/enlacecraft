@@ -635,9 +635,14 @@ function removeOneHydrogen(
   }
 }
 
+/** Which protonation form the structure preview should draw. */
+export type AcidBasePreviewForm = "protonated" | "deprotonated";
+
 /**
- * A copy of the drawing with every recognised site switched to the
- * protonation state that dominates at `state.pH`.
+ * A copy of the drawing with every recognised site switched to a protonation
+ * state. By default that is the state that dominates at `state.pH`; passing
+ * a `form` instead forces every site into the same all-protonated or
+ * all-deprotonated form for side-by-side teaching.
  *
  * This is what the pH panel draws as its structure preview. It changes only
  * formal charges (and removes one explicitly drawn hydrogen when moving to
@@ -650,7 +655,11 @@ function removeOneHydrogen(
  * the dominant microstate, which is the useful teaching picture; the caveat
  * in the panel says the model is still an approximation.
  */
-export function protonationStateAt(mol: Molecule, state: AcidBaseState): Molecule {
+export function protonationStateAt(
+  mol: Molecule,
+  state: AcidBaseState,
+  form: "dominant" | AcidBasePreviewForm = "dominant",
+): Molecule {
   const atoms: Record<string, Atom> = { ...mol.atoms };
   const bonds: Record<string, Bond> = { ...mol.bonds };
   let changed = false;
@@ -659,14 +668,10 @@ export function protonationStateAt(mol: Molecule, state: AcidBaseState): Molecul
     const atom = atoms[site.atomId];
     if (!atom) continue;
 
+    const protonated =
+      form === "dominant" ? site.dominant === "protonated" : form === "protonated";
     const desiredCharge =
-      site.type === "acid"
-        ? site.dominant === "deprotonated"
-          ? -1
-          : 0
-        : site.dominant === "protonated"
-          ? 1
-          : 0;
+      site.type === "acid" ? (protonated ? 0 : -1) : protonated ? 1 : 0;
     if (atom.charge === desiredCharge) continue;
 
     // Losing a proton is the only direction that can leave an explicitly

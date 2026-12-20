@@ -14,6 +14,15 @@ describe("moleculeToSvg", () => {
     expect(svg).toContain("O");
   });
 
+  test("keeps enhanced-stereo labels out of the preview", () => {
+    // A wedge/dash bond without an absolute chiral flag makes OCL tag the
+    // stereocentre with "&1"; the preview should show the bond, not the tag.
+    const svg = moleculeToSvg(molecule("N[C@@H](CCCNC(=N)N)C(=O)O"));
+    expect(svg).toContain("<svg");
+    expect(svg).not.toContain("&amp;1");
+    expect(svg).not.toContain("&1");
+  });
+
   test("returns null for an empty drawing", () => {
     const empty = { atoms: {}, bonds: {}, hapticBonds: {} } as unknown as Molecule;
     expect(moleculeToSvg(empty)).toBeNull();

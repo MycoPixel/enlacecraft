@@ -43,6 +43,11 @@ export function moleculeToSvg(
       noImplicitAtomLabelColors: true,
       suppressChiralText: true,
       suppressCIPParity: true,
+      // OpenChemLib's depiction of an unspecified/relative stereocentre adds
+      // an enhanced-stereo tag ("&1", "or1") above the atom. The interactive
+      // canvas doesn't show it, and it reads as a stray label in a teaching
+      // preview, so suppress it while keeping the wedge/dash bonds.
+      suppressESR: true,
       // OpenChemLib's default bond length leaves a small molecule as a
       // postage stamp in the panel; inflating it keeps labels readable
       // while autoCrop still fits a larger structure inside the box.
