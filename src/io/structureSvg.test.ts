@@ -47,6 +47,43 @@ describe("moleculeToSvg", () => {
     expect(svg).not.toContain("structure-preview__atom-highlight");
   });
 
+  test("draws electron-pair dots for the requested atom", () => {
+    const mol = molecule("O");
+    const atomId = Object.keys(mol.atoms)[0];
+    const svg = moleculeToSvg(mol, { lonePairs: { atomId, pairs: 2 } });
+    expect(svg).not.toBeNull();
+    // Two lone pairs are four dots.
+    expect(svg!.match(/class="structure-preview__lone-pair"/g)).toHaveLength(4);
+    // The dots sit near the depictor's own atom coordinates, not at 0,0,
+    // and the viewBox grows so outer-edge pairs are not clipped.
+    const viewBox = svg!.match(/viewBox="([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)"/);
+    expect(viewBox).not.toBeNull();
+    const [minX, minY, width, height] = viewBox!.slice(1).map(Number);
+    const coords = [
+      ...svg!.matchAll(/class="structure-preview__lone-pair" cx="([\d.-]+)" cy="([\d.-]+)"/g),
+    ];
+    expect(
+      coords.every(
+        (m) =>
+          Number(m[1]) > minX &&
+          Number(m[1]) < minX + width &&
+          Number(m[2]) > minY &&
+          Number(m[2]) < minY + height,
+      ),
+    ).toBe(true);
+
+    expect(
+      moleculeToSvg(mol, { lonePairs: { atomId, pairs: 0 } })?.match(
+        /structure-preview__lone-pair/g,
+      ),
+    ).toBeNull();
+    expect(
+      moleculeToSvg(mol, { lonePairs: { atomId: "missing", pairs: 2 } })?.match(
+        /structure-preview__lone-pair/g,
+      ),
+    ).toBeNull();
+  });
+
   test("returns null when an abbreviated group or query atom is present", () => {
     const mol = molecule("CC");
     const atomId = Object.keys(mol.atoms)[0];

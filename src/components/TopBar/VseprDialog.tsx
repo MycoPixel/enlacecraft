@@ -63,6 +63,7 @@ export function VseprDialog({ onClose }: VseprDialogProps) {
   const centers = analysis.status === "ok" ? analysis.centers : [];
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showLonePairs, setShowLonePairs] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -93,11 +94,19 @@ export function VseprDialog({ onClose }: VseprDialogProps) {
 
   const active = ordered.find((c) => c.atomId === selectedId) ?? ordered[0] ?? null;
   const activeAtomId = active?.atomId ?? null;
+  const canShowLonePairs = !!active && active.lonePairs > 0;
+  const showActiveLonePairs = showLonePairs && canShowLonePairs;
   // Regenerating the depictor output here (rather than in a memo) is cheap
   // for dialog-sized structures and keeps the ring in step with the active
   // centre without an awkward dependency on a value derived from a sort.
   const previewSvg = molecule
-    ? moleculeToSvg(molecule, { highlightAtomId: activeAtomId })
+    ? moleculeToSvg(molecule, {
+        highlightAtomId: activeAtomId,
+        lonePairs:
+          showActiveLonePairs && active
+            ? { atomId: active.atomId, pairs: active.lonePairs }
+            : null,
+      })
     : null;
 
   const choose = (center: VseprCenter) => {
@@ -125,45 +134,73 @@ export function VseprDialog({ onClose }: VseprDialogProps) {
 
           <MoleculeScopePicker scopes={scopes} activeIndex={scopeIndex} onChoose={chooseScope} />
 
-          {analysis.status === "ok" && active && (
-            <div className="vsepr-atoms" role="tablist" aria-label={t("vsepr.atomsHeading")}>
-              {ordered.map((center) => {
-                const tag = `${center.element}${atomIndex.get(center.atomId) ?? ""}`;
-                return (
-                  <button
-                    key={center.atomId}
-                    type="button"
-                    role="tab"
-                    aria-selected={center.atomId === active.atomId}
-                    className={`vsepr-atom${center.atomId === active.atomId ? " vsepr-atom--active" : ""}`}
-                    onClick={() => choose(center)}
-                  >
-                    <span className="vsepr-atom__tag">{tag}</span>
-                    <span className="vsepr-atom__shape">
-                      {t(`vsepr.geometry.${center.molecularGeometry}`)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {molecule && (
-            <StructurePreview
-              title={t("vsepr.previewCaption")}
-              alt={t("vsepr.previewAlt")}
-              svg={previewSvg}
-              unavailable={t("vsepr.previewUnavailable")}
-            />
-          )}
-
           {analysis.status === "empty" && <p className="vsepr-empty">{t("vsepr.empty")}</p>}
           {analysis.status === "unavailable" && (
             <p className="vsepr-empty">{t("vsepr.unavailable")}</p>
           )}
 
-          {analysis.status === "ok" && active && (
-            <VseprDetails center={active} tag={`${active.element}${atomIndex.get(active.atomId) ?? ""}`} />
+          {analysis.status === "ok" && active ? (
+            <div className="vsepr-layout">
+              <div className="vsepr-preview-col">
+                <div className="vsepr-preview-toolbar">
+                  <span className="vsepr-section__title">{t("vsepr.lonePairs")}</span>
+                  <button
+                    type="button"
+                    className={`vsepr-lonepair-toggle${showActiveLonePairs ? " vsepr-lonepair-toggle--active" : ""}`}
+                    aria-pressed={showActiveLonePairs}
+                    disabled={!canShowLonePairs}
+                    title={canShowLonePairs ? t("vsepr.showLonePairs") : t("vsepr.noLonePairs")}
+                    onClick={() => setShowLonePairs((shown) => !shown)}
+                  >
+                    {t("vsepr.showLonePairs")}
+                  </button>
+                </div>
+                <StructurePreview
+                  title={t("vsepr.previewCaption")}
+                  alt={
+                    showActiveLonePairs
+                      ? t("vsepr.previewAltLonePairs")
+                      : t("vsepr.previewAlt")
+                  }
+                  svg={previewSvg}
+                  unavailable={t("vsepr.previewUnavailable")}
+                />
+              </div>
+
+              <div className="vsepr-side-col">
+                <div className="vsepr-atoms" role="tablist" aria-label={t("vsepr.atomsHeading")}>
+                  {ordered.map((center) => {
+                    const tag = `${center.element}${atomIndex.get(center.atomId) ?? ""}`;
+                    return (
+                      <button
+                        key={center.atomId}
+                        type="button"
+                        role="tab"
+                        aria-selected={center.atomId === active.atomId}
+                        className={`vsepr-atom${center.atomId === active.atomId ? " vsepr-atom--active" : ""}`}
+                        onClick={() => choose(center)}
+                      >
+                        <span className="vsepr-atom__tag">{tag}</span>
+                        <span className="vsepr-atom__shape">
+                          {t(`vsepr.geometry.${center.molecularGeometry}`)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <VseprDetails center={active} tag={`${active.element}${atomIndex.get(active.atomId) ?? ""}`} />
+              </div>
+            </div>
+          ) : (
+            molecule && (
+              <StructurePreview
+                title={t("vsepr.previewCaption")}
+                alt={t("vsepr.previewAlt")}
+                svg={previewSvg}
+                unavailable={t("vsepr.previewUnavailable")}
+              />
+            )
           )}
         </div>
 

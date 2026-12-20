@@ -5,7 +5,12 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
-## Unreleased
+## 1.21.0
+
+Adds opening one-step reactions from links, refines the Acid–base / pH
+explorer with editable pKa values and a shared percentage-term toggle, and
+gives the VSEPR & bonding panel a wider layout with an optional lone-pair
+overlay.
 
 ### Open a reaction from a link
 
@@ -21,14 +26,15 @@ tagged with it.
 
 ### Acid–base / pH
 
-- Widen the panel into a two-column layout so the structure preview gets a
-  tall pane and the controls stay beside it. The structure preview now fills
-  its canvas (with zoom-in/out/fit controls and drag-to-pan) instead of capping
-  a small molecule at 112 px tall, and the same zoom controls are available in
-  the VSEPR panel.
-- Add a structure-form toggle that previews every ionizable group protonated
-  or every group deprotonated, instead of mixing the dominant forms (such as
-  carboxylate plus ammonium at blood pH) in one drawing.
+- Widen the panel into a two-column layout so the dominant structure gets a
+  tall preview pane and the controls stay beside it. The structure preview now
+  fills its canvas (with zoom-in/out/fit controls and drag-to-pan) instead of
+  capping a small molecule at 112 px tall, and the same zoom controls are
+  available in the VSEPR panel.
+- Add a `% Protonated` / `% Deprotonated` toggle above the ionizable groups so
+  every group reports the same percentage term (for example, all as %
+  protonated or all as % deprotonated) while the structure preview keeps
+  showing the dominant form at the chosen pH.
 - Stop OpenChemLib's enhanced-stereo tag (`&1`) from appearing over a
   stereocentre in the read-only structure previews.
 - Treat amidines and guanidines as a single conjugated base instead of an
@@ -40,6 +46,14 @@ tagged with it.
   and preserved in project files and autosaves.
 - Highlight the selected site's atom inside the panel's structure preview,
   not only on the canvas behind the dialog.
+
+### VSEPR & bonding
+
+- Widen the panel to the same two-column layout as the acid–base explorer,
+  with a tall structure preview beside the central-atom picker and details.
+- Add a `Show lone pairs` toggle to the structure preview that draws
+  electron-pair dots on the currently selected central atom. It only affects
+  this window's preview; the drawing on the canvas is unchanged.
 
 ## 1.20.1
 

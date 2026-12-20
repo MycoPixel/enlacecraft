@@ -43,26 +43,40 @@ function button(label: string): HTMLButtonElement {
   return found;
 }
 
-describe("AcidBaseDialog structure preview", () => {
-  test("switches every group between protonated and deprotonated forms", () => {
+describe("AcidBaseDialog", () => {
+  test("shows every percentage with one shared protonation term and keeps the pH preview", () => {
     render();
-    const protonated = button("Protonated");
-    const deprotonated = button("Deprotonated");
+    const image = () => document.querySelector('[role="img"]');
+    const labels = () =>
+      [...document.querySelectorAll(".acidbase-site__bottom > span:first-child")].map(
+        (element) => (element.textContent ?? "").trim(),
+      );
+    const bars = () =>
+      [...document.querySelectorAll(".acidbase-site__bar-fill")].map(
+        (element) => (element as HTMLElement).style.width,
+      );
 
+    const protonated = button("% Protonated");
+    const deprotonated = button("% Deprotonated");
     expect(protonated.getAttribute("aria-pressed")).toBe("true");
     expect(deprotonated.getAttribute("aria-pressed")).toBe("false");
-    expect(document.body.textContent).toContain("All groups protonated");
-    expect(document.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe(
-      "Structure with all ionizable groups protonated",
-    );
+    expect(labels().length).toBeGreaterThan(0);
+    expect(labels().every((label) => /^\d+% protonated$/.test(label))).toBe(true);
+    const initialWidths = bars();
+    const initialSvg = image()?.innerHTML;
+
+    expect(document.body.textContent).toContain("Most abundant form at pH 7.4");
+    expect(image()?.getAttribute("aria-label")).toBe("Structure at pH 7.4");
+    expect(document.body.textContent).toContain("Zwitterion");
 
     act(() => deprotonated.click());
     expect(protonated.getAttribute("aria-pressed")).toBe("false");
     expect(deprotonated.getAttribute("aria-pressed")).toBe("true");
-    expect(document.body.textContent).toContain("All groups deprotonated");
-    expect(document.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe(
-      "Structure with all ionizable groups deprotonated",
-    );
+    expect(labels().every((label) => /^\d+% deprotonated$/.test(label))).toBe(true);
+    expect(bars()).not.toEqual(initialWidths);
+    // Toggling the percentage wording must not redraw the pH preview.
+    expect(image()?.innerHTML).toBe(initialSvg);
+    expect(image()?.getAttribute("aria-label")).toBe("Structure at pH 7.4");
   });
 
   test("does not show OpenChemLib's enhanced-stereo tag on chiral arginine", () => {
