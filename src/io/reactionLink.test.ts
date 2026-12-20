@@ -60,6 +60,16 @@ describe("reaction links", () => {
     expect(() => validateReactionPayload({ ...base, source: "<script>" })).toThrow();
   });
 
+  it("accepts labels such as the ones glycogen needs, and still rejects markup", () => {
+    const base = { v: 1, reactants: [{ s: "CCO" }], products: [{ s: "CC=O" }] };
+    for (const l of ["(n)", "(n+1)", "(n−1)", "α-1,4", "CoA", "Glycogenin"]) {
+      expect(() => validateReactionPayload({ ...base, reactants: [{ s: "CCO", l }] })).not.toThrow();
+    }
+    for (const l of ["<b>", "a b", "x;y", "a\nb"]) {
+      expect(() => validateReactionPayload({ ...base, reactants: [{ s: "CCO", l }] })).toThrow();
+    }
+  });
+
   it("ignores unknown extra fields instead of carrying them along", () => {
     const clean = validateReactionPayload({
       v: 1,

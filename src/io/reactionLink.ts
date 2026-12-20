@@ -60,7 +60,7 @@ export class ReactionLinkError extends Error {
 // before anything reaches a parser.
 const SMILES_PATTERN = /^[A-Za-z0-9@+\-[\]()=#$%/.\\*:]+$/;
 const COEFFICIENT_PATTERN = /^\d{1,3}(\/\d{1,3})?$/;
-const LABEL_PATTERN = /^[\p{L}\p{N}'′+-]{1,12}$/u;
+const LABEL_PATTERN = /^[\p{L}\p{N}'′+\-−(),.]{1,12}$/u;
 const SOURCE_PATTERN = /^[\p{L}\p{N} ._-]{1,32}$/u;
 
 function bad(message: string): never {
