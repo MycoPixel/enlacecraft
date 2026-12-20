@@ -28,6 +28,8 @@ export function useAutosave(enabled = true) {
       case "none":
         break;
       case "built": {
+        // Cofactors such as NAD+ or FAD make a wide row: fit everything in view.
+        state.resetView();
         const counts = { reactants: String(outcome.reactants), products: String(outcome.products) };
         state.setStatus(
           outcome.source
