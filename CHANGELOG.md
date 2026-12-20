@@ -21,6 +21,11 @@ tagged with it.
 
 ### Acid–base / pH
 
+- Widen the panel into a two-column layout so the dominant structure gets a
+  tall preview pane and the controls stay beside it. The structure preview now
+  fills its canvas (with zoom-in/out/fit controls and drag-to-pan) instead of
+  capping a small molecule at 112 px tall, and the same zoom controls are
+  available in the VSEPR panel.
 - Treat amidines and guanidines as a single conjugated base instead of an
   amine plus a separate imine. Arginine now has one protonated side-chain
   nitrogen, about +1 net charge at blood pH and +2 at acidic pH, instead of

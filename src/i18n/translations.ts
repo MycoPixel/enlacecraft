@@ -1039,6 +1039,11 @@ export const translations: Record<Lang, Dict> = {
     "acidBase.kind.triazole": "Triazole",
     "acidBase.close": "Close",
 
+    "structurePreview.zoomControls": "Structure zoom",
+    "structurePreview.zoomIn": "Zoom in",
+    "structurePreview.zoomOut": "Zoom out",
+    "structurePreview.zoomReset": "Fit to view",
+
     "scope.heading": "Molecule",
     "scope.choose": "Analyse molecule {{n}} ({{formula}})",
     "scope.unnamed": "Molecule {{n}}",
@@ -2628,6 +2633,11 @@ export const translations: Record<Lang, Dict> = {
     "acidBase.kind.triazine": "Triazina",
     "acidBase.kind.triazole": "Triazol",
     "acidBase.close": "Cerrar",
+
+    "structurePreview.zoomControls": "Zoom de la estructura",
+    "structurePreview.zoomIn": "Acercar",
+    "structurePreview.zoomOut": "Alejar",
+    "structurePreview.zoomReset": "Ajustar a la vista",
 
     "scope.heading": "Molécula",
     "scope.choose": "Analizar la molécula {{n}} ({{formula}})",

@@ -217,132 +217,138 @@ export function AcidBaseDialog({ onClose }: AcidBaseDialogProps) {
           {analysis.status === "empty" && <p className="acidbase-empty">{t("acidBase.empty")}</p>}
 
           {analysis.status === "ok" && state && (
-            <>
-              <div className="acidbase-ph">
-                <div className="acidbase-ph__row">
-                  <span className="acidbase-ph__label">{t("acidBase.pH")}</span>
-                  <strong className="acidbase-ph__value">{pH.toFixed(1)}</strong>
+            <div className="acidbase-layout">
+              <div className="acidbase-top-col">
+                <div className="acidbase-ph">
+                  <div className="acidbase-ph__row">
+                    <span className="acidbase-ph__label">{t("acidBase.pH")}</span>
+                    <strong className="acidbase-ph__value">{pH.toFixed(1)}</strong>
+                  </div>
+                  <input
+                    className="acidbase-slider"
+                    type="range"
+                    min={0}
+                    max={14}
+                    step={0.1}
+                    value={pH}
+                    aria-label={t("acidBase.pH")}
+                    onChange={(e) => setPH(Number(e.target.value))}
+                  />
+                  <div className="acidbase-presets" aria-label={t("acidBase.presets")}>
+                    <span className="acidbase-presets__label">{t("acidBase.presets")}</span>
+                    {PH_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className={`acidbase-preset${Math.abs(pH - preset.value) < 0.05 ? " acidbase-preset--active" : ""}`}
+                        onClick={() => setPH(preset.value)}
+                      >
+                        {t(`acidBase.preset.${preset.id}`)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <input
-                  className="acidbase-slider"
-                  type="range"
-                  min={0}
-                  max={14}
-                  step={0.1}
-                  value={pH}
-                  aria-label={t("acidBase.pH")}
-                  onChange={(e) => setPH(Number(e.target.value))}
-                />
-                <div className="acidbase-presets" aria-label={t("acidBase.presets")}>
-                  <span className="acidbase-presets__label">{t("acidBase.presets")}</span>
-                  {PH_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={`acidbase-preset${Math.abs(pH - preset.value) < 0.05 ? " acidbase-preset--active" : ""}`}
-                      onClick={() => setPH(preset.value)}
-                    >
-                      {t(`acidBase.preset.${preset.id}`)}
-                    </button>
-                  ))}
+
+                <div className="acidbase-summary">
+                  <div className="acidbase-charge">
+                    <span className="acidbase-charge__label">{t("acidBase.netCharge")}</span>
+                    <strong className={`acidbase-charge__value acidbase-charge__value--${chargeTone(state.netCharge)}`}>
+                      {formatCharge(state.netCharge)}
+                    </strong>
+                  </div>
+                  {state.fixedCharge !== 0 && (
+                    <div className="acidbase-fixed">
+                      <span className="acidbase-fixed__label">{t("acidBase.fixedCharge")}</span>
+                      <span className="acidbase-fixed__value">{formatCharge(state.fixedCharge)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="acidbase-summary">
-                <div className="acidbase-charge">
-                  <span className="acidbase-charge__label">{t("acidBase.netCharge")}</span>
-                  <strong className={`acidbase-charge__value acidbase-charge__value--${chargeTone(state.netCharge)}`}>
-                    {formatCharge(state.netCharge)}
-                  </strong>
-                </div>
-                {state.fixedCharge !== 0 && (
-                  <div className="acidbase-fixed">
-                    <span className="acidbase-fixed__label">{t("acidBase.fixedCharge")}</span>
-                    <span className="acidbase-fixed__value">{formatCharge(state.fixedCharge)}</span>
+              <div className="acidbase-preview-col">
+                <StructurePreview
+                  title={t("acidBase.previewCaption", { pH: pH.toFixed(1) })}
+                  alt={t("acidBase.previewAlt", { pH: pH.toFixed(1) })}
+                  svg={previewSvg}
+                  unavailable={t("acidBase.previewUnavailable")}
+                  badge={isZwitterion ? t("acidBase.zwitterion") : null}
+                />
+              </div>
+
+              <div className="acidbase-sites-col">
+                {state.sites.length === 0 ? (
+                  <div className="acidbase-empty">
+                    <p>{t("acidBase.noSites")}</p>
+                    <p className="acidbase-note">{t("acidBase.noSitesHint")}</p>
+                  </div>
+                ) : (
+                  <div className="acidbase-sites">
+                    <span className="acidbase-section-title">{t("acidBase.sitesHeading")}</span>
+                    {state.sites.map((site) => {
+                      const chargedFraction =
+                        site.type === "acid" ? site.fractionDeprotonated : site.fractionProtonated;
+                      const percent = Math.round(chargedFraction * 100);
+                      const tag = `${molecule?.atoms[site.atomId]?.element ?? "?"}${atomIndex.get(site.atomId) ?? ""}`;
+                      const overridden = typeof molecule?.atoms[site.atomId]?.acidBasePKa === "number";
+                      const isActive = site.id === activeSite?.id;
+                      return (
+                        <div
+                          key={site.id}
+                          className={`acidbase-site acidbase-site--${site.type}${isActive ? " acidbase-site--active" : ""}`}
+                        >
+                          <button
+                            type="button"
+                            className="acidbase-site__main"
+                            title={t("acidBase.siteHint", { atom: tag })}
+                            aria-pressed={isActive}
+                            onClick={() => selectSite(site)}
+                          >
+                            <span className="acidbase-site__tag">{tag}</span>
+                            <span className="acidbase-site__body">
+                              <span className="acidbase-site__top">
+                                <span className="acidbase-site__kind">
+                                  {t(`acidBase.kind.${site.kind}`)}
+                                  {overridden && (
+                                    <span className="acidbase-site__custom">{t("acidBase.custom")}</span>
+                                  )}
+                                </span>
+                              </span>
+                              <span className="acidbase-site__bar">
+                                <span
+                                  className="acidbase-site__bar-fill"
+                                  style={{ width: `${Math.min(100, Math.max(0, chargedFraction * 100))}%` }}
+                                />
+                              </span>
+                              <span className="acidbase-site__bottom">
+                                <span>
+                                  {site.type === "acid"
+                                    ? t("acidBase.percentDeprotonated", { value: percent })
+                                    : t("acidBase.percentProtonated", { value: percent })}
+                                </span>
+                                <span className="acidbase-site__form">
+                                  {site.type === "acid"
+                                    ? site.dominant === "deprotonated" ? "A⁻" : "HA"
+                                    : site.dominant === "protonated" ? "BH⁺" : "B"}
+                                </span>
+                              </span>
+                            </span>
+                          </button>
+                          <PKaEditor
+                            key={`${site.id}:${site.pKa}`}
+                            site={site}
+                            atomTag={tag}
+                            overridden={overridden}
+                            onCommit={(value) => setAtomAcidBasePKa(site.atomId, value)}
+                          />
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
+
+                <p className="acidbase-caveat">{t("acidBase.caveat")}</p>
               </div>
-
-              <StructurePreview
-                title={t("acidBase.previewCaption", { pH: pH.toFixed(1) })}
-                alt={t("acidBase.previewAlt", { pH: pH.toFixed(1) })}
-                svg={previewSvg}
-                unavailable={t("acidBase.previewUnavailable")}
-                badge={isZwitterion ? t("acidBase.zwitterion") : null}
-              />
-
-              {state.sites.length === 0 ? (
-                <div className="acidbase-empty">
-                  <p>{t("acidBase.noSites")}</p>
-                  <p className="acidbase-note">{t("acidBase.noSitesHint")}</p>
-                </div>
-              ) : (
-                <div className="acidbase-sites">
-                  <span className="acidbase-section-title">{t("acidBase.sitesHeading")}</span>
-                  {state.sites.map((site) => {
-                    const chargedFraction =
-                      site.type === "acid" ? site.fractionDeprotonated : site.fractionProtonated;
-                    const percent = Math.round(chargedFraction * 100);
-                    const tag = `${molecule?.atoms[site.atomId]?.element ?? "?"}${atomIndex.get(site.atomId) ?? ""}`;
-                    const overridden = typeof molecule?.atoms[site.atomId]?.acidBasePKa === "number";
-                    const isActive = site.id === activeSite?.id;
-                    return (
-                      <div
-                        key={site.id}
-                        className={`acidbase-site acidbase-site--${site.type}${isActive ? " acidbase-site--active" : ""}`}
-                      >
-                        <button
-                          type="button"
-                          className="acidbase-site__main"
-                          title={t("acidBase.siteHint", { atom: tag })}
-                          aria-pressed={isActive}
-                          onClick={() => selectSite(site)}
-                        >
-                          <span className="acidbase-site__tag">{tag}</span>
-                          <span className="acidbase-site__body">
-                            <span className="acidbase-site__top">
-                              <span className="acidbase-site__kind">
-                                {t(`acidBase.kind.${site.kind}`)}
-                                {overridden && (
-                                  <span className="acidbase-site__custom">{t("acidBase.custom")}</span>
-                                )}
-                              </span>
-                            </span>
-                            <span className="acidbase-site__bar">
-                              <span
-                                className="acidbase-site__bar-fill"
-                                style={{ width: `${Math.min(100, Math.max(0, chargedFraction * 100))}%` }}
-                              />
-                            </span>
-                            <span className="acidbase-site__bottom">
-                              <span>
-                                {site.type === "acid"
-                                  ? t("acidBase.percentDeprotonated", { value: percent })
-                                  : t("acidBase.percentProtonated", { value: percent })}
-                              </span>
-                              <span className="acidbase-site__form">
-                                {site.type === "acid"
-                                  ? site.dominant === "deprotonated" ? "A⁻" : "HA"
-                                  : site.dominant === "protonated" ? "BH⁺" : "B"}
-                              </span>
-                            </span>
-                          </span>
-                        </button>
-                        <PKaEditor
-                          key={`${site.id}:${site.pKa}`}
-                          site={site}
-                          atomTag={tag}
-                          overridden={overridden}
-                          onCommit={(value) => setAtomAcidBasePKa(site.atomId, value)}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <p className="acidbase-caveat">{t("acidBase.caveat")}</p>
-            </>
+            </div>
           )}
         </div>
 
