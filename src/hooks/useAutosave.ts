@@ -3,6 +3,7 @@ import { useMoleculeStore } from "../store/useMoleculeStore";
 import { saveAutosaveSnapshot, loadAutosaveSnapshot, hasAnyContent } from "../io/autosave";
 import { useT } from "../i18n/useT";
 import { applyReactionLinkFromLocation } from "../io/reactionLinkImport";
+import { applyEditLinkFromLocation } from "../io/editLink";
 
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 
@@ -49,13 +50,42 @@ export function useAutosave(enabled = true) {
     }
   };
 
+  // A `#edit=` link (see io/editLink.ts) opens its drawing in a new tab, after
+  // the previous session is back for the same reason. When there was nothing
+  // to restore it takes the place of the blank starting tab.
+  const applyEditLink = async (restored: boolean) => {
+    const outcome = await applyEditLinkFromLocation((project) => {
+      const state = useMoleculeStore.getState();
+      if (restored) state.importProjectAsNewTabs(project);
+      else state.loadProject(project);
+      useMoleculeStore.getState().resetView();
+    });
+    const state = useMoleculeStore.getState();
+    switch (outcome.kind) {
+      case "none":
+        break;
+      case "opened":
+        state.setStatus(t("status.editLinkOpened", { title: outcome.title }));
+        break;
+      case "too-large":
+        state.setStatus(t("status.editLinkTooLarge"));
+        break;
+      case "unsupported":
+        state.setStatus(t("status.shareLinkUnsupported"));
+        break;
+      default:
+        state.setStatus(t("status.editLinkInvalid"));
+    }
+  };
+
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     (async () => {
       const outcome = await loadAutosaveSnapshot();
       if (cancelled) return;
-      if (outcome.kind === "ok" && hasAnyContent(outcome.tabs)) {
+      const restored = outcome.kind === "ok" && hasAnyContent(outcome.tabs);
+      if (outcome.kind === "ok" && restored) {
         useMoleculeStore.getState().loadProject({
           activeTabId: outcome.activeTabId,
           tabs: outcome.tabs,
@@ -72,6 +102,7 @@ export function useAutosave(enabled = true) {
       }
       restoreAttempted.current = true;
       applyReactionLink();
+      void applyEditLink(restored);
     })();
     return () => { cancelled = true; };
     // Runs once at startup only — intentionally not re-running if the

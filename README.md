@@ -457,6 +457,14 @@ adds nothing and says so in the status bar. Only the web build reads these
 links (the desktop app has no public URL to be linked to). The format lives in
 `src/io/reactionLink.ts`.
 
+## Opening a whole drawing from a link
+
+`https://<app>/#edit=<token>` opens a drawing, curved arrows and all, in a new
+editor tab. The token is the one a read-only `#view=` link uses (a `.enlacecraft`
+project, `u.` + base64url, or `c.` + deflated), up to 48,000 characters, and
+goes through the same sanitizer. Mecanismos uses it for its "Open in
+EnlaceCraft" button. The code is in `src/io/editLink.ts`.
+
 <br/>
 
 ## ONLYOFFICE plugin

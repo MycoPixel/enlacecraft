@@ -5,6 +5,12 @@ Release notes for EnlaceCraft. Newest first.
 The version number is the `version` field in `package.json`; each release is
 tagged with it.
 
+## Unreleased
+
+- Opening `<app>/#edit=<token>` loads a whole drawing into the editor in a new
+  tab, keeping whatever was already open. Used by Mecanismos to hand over
+  reaction mechanisms with their curved arrows.
+
 ## 1.21.0
 
 Adds opening one-step reactions from links, refines the Acid–base / pH
