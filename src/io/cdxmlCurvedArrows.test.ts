@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, test } from "vitest";
 import { exportCdxmlDocument, importCdxmlDocument } from "./cdxml";
+import { stripEmbeddedDrawing } from "./cdxmlDrawing";
 import { emptyMolecule } from "../model/molecule";
 import type { ArrowAnnotation } from "../types/chemistry";
 
 const base = { id: "a", kind: "arrow" as const, x1: 0, y1: 0, x2: 100, y2: 40, curvature: 60 };
-const write = (arrow: ArrowAnnotation) => exportCdxmlDocument(emptyMolecule(), [arrow], "m");
+// The standard elements only: what another program, or an edited file, has.
+const write = (arrow: ArrowAnnotation) => stripEmbeddedDrawing(exportCdxmlDocument(emptyMolecule(), [arrow], "m"));
 const read = (xml: string) => importCdxmlDocument(xml).annotations as ArrowAnnotation[];
 
 function expectSameEnds(back: ArrowAnnotation, arrow: ArrowAnnotation, digits = 2) {
@@ -13,21 +15,6 @@ function expectSameEnds(back: ArrowAnnotation, arrow: ArrowAnnotation, digits = 
 }
 
 describe("curved arrows through CDXML", () => {
-  const cases: [string, Partial<ArrowAnnotation> & Pick<ArrowAnnotation, "variant">][] = [
-    ["parabola", { variant: "curved", barb: "full" }],
-    ["the other side", { variant: "curvedReverse", barb: "full" }],
-    ["arc", { variant: "curved", arc: true, barb: "full", headSize: "small" }],
-    ["fishhook", { variant: "curvedReverse", barb: "single" }],
-    ["styled", { variant: "curved", barb: "full", tailStyle: "full", headStyle: "open", shaftStyle: "dashed", headSize: "large" }],
-  ];
-  test.each(cases)("%s comes back as it was saved", (_name, look) => {
-    const arrow: ArrowAnnotation = { ...base, ...look };
-    const [back, ...rest] = read(write(arrow));
-    expect(rest).toHaveLength(0);
-    expectSameEnds(back, arrow);
-    expect({ ...back, id: "a", x1: 0, y1: 0, x2: 100, y2: 40, curvature: 60 }).toEqual(arrow);
-  });
-
   test("the standard geometry puts the head at the arrow's head", () => {
     const xml = write({ ...base, variant: "curved" });
     const at = (name: string) => xml.match(new RegExp(`${name}="([\\d.-]+) `))![1];
@@ -35,16 +22,16 @@ describe("curved arrows through CDXML", () => {
   });
 
   test.each([
-    ["curved", 0, 100],
-    ["curvedReverse", 0, 100],
-    ["curved", 100, 0],
-    ["curvedReverse", 100, 0],
-  ] as const)("a reader without the private attribute still gets %s from %d to %d", (variant, x1, x2) => {
-    const xml = write({ ...base, variant, x1, x2, y2: 0 }).replace(/ EnlaceCraftCurve="[^"]*"/, "");
-    const [back] = read(xml);
-    expect(back.variant).toBe(variant);
-    expect(back.x1).toBeCloseTo(x1, 2);
-    expect(back.x2).toBeCloseTo(x2, 2);
+    ["curved", 0, 100, 0],
+    ["curvedReverse", 0, 100, 40],
+    ["curved", 100, 0, 40],
+    ["curvedReverse", 100, 0, 0],
+  ] as const)("the standard elements give %s from %d to %d, ending at height %d", (variant, x1, x2, y2) => {
+    const arrow: ArrowAnnotation = { ...base, variant, x1, x2, y2, barb: "single" };
+    const [back] = read(write(arrow));
+    expect(back).toMatchObject({ variant, barb: "single", headStyle: "half" });
+    // AngularSize has one decimal.
+    expectSameEnds(back, arrow, 1);
   });
 
   test("a file saved by 1.21 is read the right way round, side and height included", () => {
@@ -62,14 +49,5 @@ describe("curved arrows through CDXML", () => {
   test("another program's arrow with no bounding box is not flipped", () => {
     const [back] = read(`<CDXML CreationProgram="ChemDraw"><page><arrow id="2" Head3D="84 20 0" Tail3D="0 20 0" AngularSize="90" ArrowheadHead="Full"/></page></CDXML>`);
     expect(back.x2).toBeGreaterThan(back.x1);
-  });
-
-  test("a damaged private attribute falls back to the standard geometry", () => {
-    for (const bad of ["not json", "[1]", "{&quot;bow&quot;:&quot;x&quot;}", "{&quot;bow&quot;:1,&quot;variant&quot;:&quot;forward&quot;}"]) {
-      const xml = write({ ...base, variant: "curved", y2: 0 }).replace(/EnlaceCraftCurve="[^"]*"/, `EnlaceCraftCurve="${bad}"`);
-      const [back] = read(xml);
-      expect(back.variant).toBe("curved");
-      expect(back.x2).toBeGreaterThan(back.x1);
-    }
   });
 });

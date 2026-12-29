@@ -11,7 +11,11 @@
 // the matrix compares multisets and counts via the `fidelity()` helper.
 import { describe, expect, test } from "vitest";
 import { emptyMolecule } from "../model/molecule";
-import { exportCdxmlDocument, importCdxmlDocument } from "./cdxml";
+import {
+  exportCdxmlDocument as exportCdxmlDocumentWithDrawing,
+  importCdxmlDocument,
+} from "./cdxml";
+import { stripEmbeddedDrawing } from "./cdxmlDrawing";
 import type { Annotation, ArrowAnnotation, BracketAnnotation, TlcPlateAnnotation, TextAnnotation } from "../types/chemistry";
 import chemdrawScheme from "./fixtures/chemdraw-scheme.cdxml?raw";
 import rdkitSgroups from "./fixtures/rdkit-sgroups.cdxml?raw";
@@ -23,6 +27,10 @@ import captionText from "./fixtures/caption-text.cdxml?raw";
 import unicodeText from "./fixtures/unicode-text.cdxml?raw";
 import largeCoordinates from "./fixtures/large-coordinates.cdxml?raw";
 import truncated from "./fixtures/truncated.cdxml?raw";
+
+/** These tests cover the standard CDXML elements, so the files are read as
+ * another program would see them: without the embedded copy of the drawing. */
+const exportCdxmlDocument = (...args: Parameters<typeof exportCdxmlDocumentWithDrawing>) => stripEmbeddedDrawing(exportCdxmlDocumentWithDrawing(...args));
 
 type CdxmlDocument = ReturnType<typeof importCdxmlDocument>;
 

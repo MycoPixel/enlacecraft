@@ -595,12 +595,14 @@ This targets teaching / basic structure-drawing use, not full cheminformatics pa
   "Extending it" above for where more would plug in.
 - No reaction atom-mapping (numbering corresponding atoms across reactants/products).
 - CDXML import/export only; no native `.cdx` (ChemDraw's binary format is undocumented —
-  see the comment at the top of `io/cdxml.ts`). Within CDXML, curved mechanism
-  arrows import but don't export (CDX's arc geometry for them is undocumented);
-  the bold wedged hash degrades to the ordinary wedged hash on export (CDX has
-  no distinct Display value for it), and dashed arrow shafts are app-only.
-  ChemDraw's orbital glyphs and TLC plates import, but this writer does not
-  emit them — they persist losslessly through the project format only.
+  see the comment at the top of `io/cdxml.ts`). A `.cdxml` or `.svg` saved by
+  EnlaceCraft carries an exact copy of the drawing, so EnlaceCraft reopens it as it
+  was (object groups excepted); if another program changes the file, the copy is
+  ignored and the standard CDXML contents are read. What other programs see is the
+  standard part only, where the bold wedged hash degrades to the ordinary wedged
+  hash (CDX has no distinct Display value for it), dashed arrow shafts are app-only,
+  and lone pairs, ChemDraw's orbital glyphs and TLC plates are not written — the
+  project format keeps everything.
 
 <br/>
 

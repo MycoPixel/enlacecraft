@@ -29,9 +29,10 @@ import { parseAtomLabel } from "../model/atomLabelParser";
 import { calibrateImportScale } from "./importScale";
 import { layoutCycle } from "../engine/cycleLayout";
 import { defaultArrowHead, defaultArrowShaft, defaultArrowTail } from "../model/arrowStyle";
-import { arcEndAngle, defaultCurvature, isCurvedVariant } from "../model/curvedArrow";
+import { arcEndAngle, defaultCurvature } from "../model/curvedArrow";
 import { nextId } from "../model/id";
-import { LIMITS, finalizeImportedMolecule, newRepairReport, sanitizeAnnotation, sanitizePageSetup } from "./validate";
+import { embedDrawing, readEmbeddedDrawing } from "./cdxmlDrawing";
+import { LIMITS, finalizeImportedMolecule, sanitizePageSetup } from "./validate";
 import {
   A4_PAGE_HEIGHT,
   A4_PAGE_WIDTH,
@@ -701,7 +702,7 @@ export function exportCdxmlDocument(
         const box = `${u(Math.min(...xs))} ${u(Math.min(...ys))} ${u(Math.max(...xs))} ${u(Math.max(...ys))}`;
         // Positive AngularSize runs counterclockwise on screen from tail to head.
         const angular = side * ((2 * arcEndAngle(chord, curvature) * 180) / Math.PI);
-        out += `<arrow id="${arrowGraphicId(ann.id)}" BoundingBox="${box}" Head3D="${x2} ${y2} 0" Tail3D="${x1} ${y1} 0" AngularSize="${Number(angular.toFixed(1))}" ArrowheadHead="${headStyle === "half" ? "Half" : "Full"}" ArrowheadTail="${tailStyle === "half" ? "Half" : tailStyle === "full" ? "Full" : "None"}" ArrowheadType="${headStyle === "open" ? "Open" : headStyle === "circle" ? "Circle" : headStyle === "diamond" ? "Diamond" : "Solid"}"${lineStyleAttr}${ann.headSize ? ` HeadSize="${({ small: 1000, medium: 2250, large: 3500 } as Record<ArrowHeadSize, number>)[ann.headSize!]}"` : ""}${ownCurveAttribute(ann, curvature / chord)}/>\n`;
+        out += `<arrow id="${arrowGraphicId(ann.id)}" BoundingBox="${box}" Head3D="${x2} ${y2} 0" Tail3D="${x1} ${y1} 0" AngularSize="${Number(angular.toFixed(1))}" ArrowheadHead="${headStyle === "half" ? "Half" : "Full"}" ArrowheadTail="${tailStyle === "half" ? "Half" : tailStyle === "full" ? "Full" : "None"}" ArrowheadType="${headStyle === "open" ? "Open" : headStyle === "circle" ? "Circle" : headStyle === "diamond" ? "Diamond" : "Solid"}"${lineStyleAttr}${ann.headSize ? ` HeadSize="${({ small: 1000, medium: 2250, large: 3500 } as Record<ArrowHeadSize, number>)[ann.headSize!]}"` : ""}/>\n`;
       } else if (ann.variant === "forward") {
         out += `<graphic id="${arrowGraphicId(ann.id)}" BoundingBox="${x1} ${y1} ${x2} ${y2}" GraphicType="Line" Head="${headAttr}" Tail="${tailAttr}"${lineStyleAttr}${ann.headSize ? ` HeadSize="${({ small: 1000, medium: 2250, large: 3500 } as Record<ArrowHeadSize, number>)[ann.headSize!]}"` : ""}/>\n`;
       } else if (ann.variant === "resonance") {
@@ -1017,7 +1018,7 @@ export function exportCdxmlDocument(
   }
 
   out += `</page>\n</CDXML>\n`;
-  return out;
+  return embedDrawing(out, mol, annotations, escapeXml);
 }
 
 function f4(v: number): string {
@@ -1198,37 +1199,13 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
-/**
- * Private attribute on a curved <arrow>. CDXML has no way to say "parabola or
- * arc", how tall, or which barb, so the app's own settings travel alongside
- * the standard geometry and are read back exactly. Other programs ignore it.
- */
-const CURVE_ATTR = "EnlaceCraftCurve";
-
-/** `bow` is the curvature as a fraction of the chord, so it survives the
- * rescaling between the canvas and the file. */
-function ownCurveAttribute(ann: ArrowAnnotation, bow: number): string {
-  const { variant, arc, barb, headSize, headStyle, tailStyle, shaftStyle, dashed } = ann;
-  const data = { variant, bow, arc, barb, headSize, headStyle, tailStyle, shaftStyle, dashed };
-  return ` ${CURVE_ATTR}="${escapeXml(JSON.stringify(data))}"`;
-}
-
-/** Rebuilds a curved arrow from CURVE_ATTR, given its two ends on the canvas.
- * The attribute is untrusted text, so it goes through the same validation as
- * any other annotation; null falls back to reading the standard geometry. */
-function readOwnCurve(el: Element, x1: number, y1: number, x2: number, y2: number): ArrowAnnotation | null {
-  let data: unknown;
-  try {
-    data = JSON.parse(el.getAttribute(CURVE_ATTR) ?? "null");
-  } catch {
-    return null;
-  }
-  if (!data || typeof data !== "object") return null;
-  const { bow, ...look } = data as Record<string, unknown>;
-  if (typeof bow !== "number") return null;
-  const curvature = bow * Math.hypot(x2 - x1, y2 - y1);
-  const ann = sanitizeAnnotation({ ...look, kind: "arrow", x1, y1, x2, y2, curvature }, newRepairReport(), nextId());
-  return ann?.kind === "arrow" && isCurvedVariant(ann.variant) ? ann : null;
+/** File units per canvas unit for a file this app wrote, null for any other
+ * program's. */
+function appExportScale(doc: Document): number | null {
+  const root = doc.documentElement;
+  if (root.getAttribute("CreationProgram") !== "EnlaceCraft") return null;
+  const bondLength = parseFloat(root.getAttribute("BondLength") ?? "");
+  return (bondLength > 0 ? bondLength : DEFAULT_BOND_LENGTH) / BOND_LEN;
 }
 
 /** Parses a graphic's BoundingBox ("x1 y1 x2 y2") into four finite numbers,
@@ -1846,9 +1823,7 @@ function importAnnotations(
   // importer originally assumed — which is why every arrow from a current
   // ChemDraw file used to vanish. Older/hand-written x1/y1/x2/y2 files are
   // still accepted.
-  const writtenHere = doc.documentElement.getAttribute("CreationProgram") === "EnlaceCraft";
-  // File units per canvas unit at the time this app wrote the file.
-  const exportScale = (parseFloat(doc.documentElement.getAttribute("BondLength") ?? "") || DEFAULT_BOND_LENGTH) / BOND_LEN;
+  const exportScale = appExportScale(doc);
   for (const el of Array.from(doc.querySelectorAll("arrow"))) {
     if (cycleOwned.has(el)) continue;
     const legacy = ["x1", "y1", "x2", "y2"].map((a) => parseFloat(el.getAttribute(a) ?? ""));
@@ -1906,26 +1881,23 @@ function importAnnotations(
     room();
     if (curved) {
       // Up to 1.21 this app wrote its curved arrows with head and tail
-      // swapped and no bounding box; those files are recognisable, and their
-      // AngularSize still says which side and how tall the arrow was.
-      const oldExport = writtenHere && !bbox && !el.hasAttribute("Center3D") && !el.hasAttribute(CURVE_ATTR);
+      // swapped and no bounding box; those files are recognisable.
+      const oldExport = exportScale !== null && !bbox && !el.hasAttribute("Center3D");
       const forwards = oldExport ? false : head !== "none";
       const points = forwards ? { x1: tailPt.x, y1: tailPt.y, x2: headPt.x, y2: headPt.y } : { x1: headPt.x, y1: headPt.y, x2: tailPt.x, y2: tailPt.y };
-      const own = readOwnCurve(el, points.x1 * scale, points.y1 * scale, points.x2 * scale, points.y2 * scale);
-      if (own) {
-        annotations.push(own);
-      } else {
-        let bow = arcBow(points.x1, points.y1, points.x2, points.y2, bbox);
-        if (oldExport) {
-          const chord = Math.hypot(points.x2 - points.x1, points.y2 - points.y1) * scale;
-          bow = { variant: angular < 0 ? "curved" : "curvedReverse", curvature: (Math.abs(angular) / 270) * exportScale * chord };
-        }
-        const endClass = head !== "none" ? head : tail;
-        const barb = endClass === "half" ? "single" : "full";
-        // "Solid" says the head is filled, not that it has both barbs.
-        const headStyle = endClass === "half" && parsedHeadStyle === "full" ? "half" : parsedHeadStyle;
-        annotations.push(makeArrow(points.x1, points.y1, points.x2, points.y2, bow.variant, scale, barb, bow.curvature, headSize, headStyle, parsedTailStyle, parsedShaftStyle));
+      let bow = arcBow(points.x1, points.y1, points.x2, points.y2, bbox);
+      if (exportScale !== null) {
+        // In our own files AngularSize gives the side and height exactly.
+        const chord = Math.hypot(points.x2 - points.x1, points.y2 - points.y1) * scale;
+        bow = oldExport
+          ? { variant: angular < 0 ? "curved" : "curvedReverse", curvature: (Math.abs(angular) / 270) * exportScale * chord }
+          : { variant: angular > 0 ? "curved" : "curvedReverse", curvature: Math.tan((Math.abs(angular) * Math.PI) / 720) * chord };
       }
+      const endClass = head !== "none" ? head : tail;
+      const barb = endClass === "half" ? "single" : "full";
+      // "Solid" says the head is filled, not that it has both barbs.
+      const headStyle = endClass === "half" && parsedHeadStyle === "full" ? "half" : parsedHeadStyle;
+      annotations.push(makeArrow(points.x1, points.y1, points.x2, points.y2, bow.variant, scale, barb, bow.curvature, headSize, headStyle, parsedTailStyle, parsedShaftStyle));
     } else if (head === "full" && tail === "full") {
       annotations.push(makeArrow(tailPt.x, tailPt.y, headPt.x, headPt.y, "resonance", scale, "full", undefined, headSize, parsedHeadStyle, parsedTailStyle, parsedShaftStyle));
     } else if (head === "half" && tail === "half") {
@@ -2440,8 +2412,9 @@ function importCycles(
  * Bold/Dash bonds, rectangles/ovals, plain lines, orbitals and TLC plates
  * all map onto real annotation kinds now. Atom labels (<t> inside <n>) are
  * correctly treated as part of their atom, not as captions. Orbital glyphs
- * and TLC plates are import-only — CDXML export leaves them out (the app's
- * own project format is the lossless round trip for those).
+ * and TLC plates are import-only — the standard CDXML elements leave them out.
+ * A file this app wrote and nobody has edited since skips all of the above: it
+ * is read from the exact copy of the drawing it carries (cdxmlDrawing.ts).
  */
 export function importCdxmlDocument(text: string): CdxmlDocument {
   // Parsing is the one step this importer cannot bound itself: a hostile
@@ -2457,6 +2430,12 @@ export function importCdxmlDocument(text: string): CdxmlDocument {
   }
   if (doc.querySelector("parsererror")) {
     throw new Error("Not a valid CDXML file");
+  }
+
+  const own = readEmbeddedDrawing(text, doc.documentElement);
+  if (own) {
+    const page = importPageSetup(doc);
+    return page ? { ...own, page } : own;
   }
 
   const mol = emptyMolecule();
@@ -2563,7 +2542,10 @@ export function importCdxmlDocument(text: string): CdxmlDocument {
     allLengths.push(d);
     if (mol.atoms[a1].element !== "H" && mol.atoms[a2].element !== "H") heavyLengths.push(d);
   }
-  const scale = calibrateImportScale(allLengths, heavyLengths, 30); // 30 = ChemDraw's conventional default bond length
+  // 30 = ChemDraw's conventional default bond length
+  // Files this app wrote are at a known scale: no need to guess it.
+  const written = appExportScale(doc);
+  const scale = written ? 1 / written : calibrateImportScale(allLengths, heavyLengths, 30);
 
   // CDXML's Y axis already increases downward, matching this app's own
   // canvas convention, so — unlike MOL/SDF import — no sign flip here.

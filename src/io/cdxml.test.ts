@@ -6,11 +6,24 @@
 // while valence.test.ts/molfile.test.ts stay on the faster default.
 import { describe, expect, test } from "vitest";
 import { addAtom, addBond, emptyMolecule, setAtomCustomGroup } from "../model/molecule";
-import { exportCdxml, exportCdxmlDocument, importCdxml, importCdxmlDocument } from "./cdxml";
+import {
+  exportCdxml as exportCdxmlWithDrawing,
+  exportCdxmlDocument as exportCdxmlDocumentWithDrawing,
+  importCdxml,
+  importCdxmlDocument,
+} from "./cdxml";
+import { stripEmbeddedDrawing } from "./cdxmlDrawing";
 import chemdrawScheme from "./fixtures/chemdraw-scheme.cdxml?raw";
 import rdkitSgroups from "./fixtures/rdkit-sgroups.cdxml?raw";
 import { A4_PAGE_HEIGHT, A4_PAGE_WIDTH, DEFAULT_PAGE_MARGIN } from "../model/pageSetup";
 import type { ArrowAnnotation, BracketAnnotation, Molecule, OrbitalAnnotation, ShapeAnnotation, TextAnnotation, TlcPlateAnnotation } from "../types/chemistry";
+
+/** These tests cover the standard CDXML elements, so the files are read as
+ * another program would see them: without the embedded copy of the drawing. */
+const exportCdxml = (...args: Parameters<typeof exportCdxmlWithDrawing>) => stripEmbeddedDrawing(exportCdxmlWithDrawing(...args));
+/** These tests cover the standard CDXML elements, so the files are read as
+ * another program would see them: without the embedded copy of the drawing. */
+const exportCdxmlDocument = (...args: Parameters<typeof exportCdxmlDocumentWithDrawing>) => stripEmbeddedDrawing(exportCdxmlDocumentWithDrawing(...args));
 
 function dist(mol: Molecule, id1: string, id2: string): number {
   const a = mol.atoms[id1];

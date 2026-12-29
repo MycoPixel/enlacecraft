@@ -5,12 +5,20 @@
 // writer), not by this app, so it catches assumptions the app's own
 // exporter and importer happen to share.
 import { describe, expect, test } from "vitest";
-import { exportCdxmlDocument, importCdxmlDocument } from "./cdxml";
+import {
+  exportCdxmlDocument as exportCdxmlDocumentWithDrawing,
+  importCdxmlDocument,
+} from "./cdxml";
+import { stripEmbeddedDrawing } from "./cdxmlDrawing";
 import dativeFixture from "./fixtures/rdkit-dative.cdxml?raw";
 import wavyFixture from "./fixtures/rdkit-wavy.cdxml?raw";
 import aromaticFixture from "./fixtures/rdkit-aromatic.cdxml?raw";
 import reactionBocFixture from "./fixtures/rdkit-reaction-boc.cdxml?raw";
 import type { Molecule } from "../types/chemistry";
+
+/** These tests cover the standard CDXML elements, so the files are read as
+ * another program would see them: without the embedded copy of the drawing. */
+const exportCdxmlDocument = (...args: Parameters<typeof exportCdxmlDocumentWithDrawing>) => stripEmbeddedDrawing(exportCdxmlDocumentWithDrawing(...args));
 
 type ImportedDocument = ReturnType<typeof importCdxmlDocument>;
 

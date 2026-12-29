@@ -15,9 +15,14 @@ tagged with it.
   taller, above all on short arrows, and leaves and arrives more steeply, so
   the head still points at its target; the handle adjusts the height as before.
   Existing drawings are unchanged.
-- Fixed: a curved arrow saved to CDXML (or inside an SVG) came back pointing
-  the wrong way, at the default height. It now reopens exactly as drawn, and
-  files saved by earlier versions are read the right way round too.
+- Fixed: reopening a .cdxml or .svg saved by EnlaceCraft now gives back the
+  drawing exactly. Before, curved arrows came back reversed at the default
+  height; lone pairs, radicals, label and charge positions were lost; a generic
+  base "B" turned into boron, a tailed arrow into a resonance arrow, and the
+  whole drawing was rescaled. A file edited in another program is read from
+  its standard CDXML contents.
+- Files saved by earlier versions get their arrows and size back. What they
+  never stored (lone pairs, radicals) cannot be recovered.
 
 ## 1.21.0
 
