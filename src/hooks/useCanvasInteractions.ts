@@ -1208,6 +1208,7 @@ export function useCanvasInteractions(svgRef: RefObject<SVGSVGElement>) {
         store.arrowHeadStyle === "auto" ? undefined : store.arrowHeadStyle,
         store.arrowTailStyle === "auto" ? undefined : store.arrowTailStyle,
         store.arrowShaftStyle === "auto" ? undefined : store.arrowShaftStyle,
+        store.arrowArc,
       );
       store.setSelectedAnnotationIds(new Set([id]));
       store.setTool("select");

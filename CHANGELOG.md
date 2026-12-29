@@ -10,6 +10,11 @@ tagged with it.
 - Opening `<app>/#edit=<token>` loads a whole drawing into the editor in a new
   tab, keeping whatever was already open. Used by Mecanismos to hand over
   reaction mechanisms with their curved arrows.
+- Curved arrows can be drawn as a circular **arc** as well as the usual
+  parabola (arrow menu → Curve), for new arrows or a selected one. An arc is
+  taller, above all on short arrows, and leaves and arrives more steeply, so
+  the head still points at its target; the handle adjusts the height as before.
+  Existing drawings are unchanged.
 
 ## 1.21.0
 

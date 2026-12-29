@@ -2,6 +2,7 @@ import { useCallback, useRef } from "react";
 import type { ArrowAnnotation, Annotation, Molecule, Point } from "../../types/chemistry";
 import { useMoleculeStore } from "../../store/useMoleculeStore";
 import { effectiveArrowHead, effectiveArrowShaft, effectiveArrowTail, type ArrowHeadStyle, type ArrowShaftStyle, type ArrowTailStyle } from "../../model/arrowStyle";
+import { curvedArrowGeometry, isCurvedVariant } from "../../model/curvedArrow";
 import { snapAnnotationEndpoint, snapAnnotationMove } from "./annotationSnap";
 
 interface ArrowAnnotationViewProps {
@@ -297,12 +298,8 @@ export function ArrowAnnotationView({ annotation, selected, viewScale }: ArrowAn
   const nx = -dy / len;
   const ny = dx / len;
   const gap = 4; // half-spacing between the two lines of an equilibrium arrow
-  const curveSign = variant === "curvedReverse" ? -1 : 1;
-  const bow = (annotation.curvature ?? len * 0.22) * curveSign;
-  const midX = (x1 + x2) / 2 + nx * bow;
-  const midY = (y1 + y2) / 2 + ny * bow;
-  const isCurved = variant === "curved" || variant === "curvedReverse";
-
+  const isCurved = isCurvedVariant(variant);
+  const curve = curvedArrowGeometry(annotation);
   // The canvas honours the same effective styles CDXML export writes, so
   // head/tail/shaft overrides set from the picker (or imported from a real
   // ChemDraw file) actually change what is drawn.
@@ -314,14 +311,8 @@ export function ArrowAnnotationView({ annotation, selected, viewScale }: ArrowAn
   // four. Fall back to one line per harpoon.
   const pairShaft = shaft === "double" ? "solid" : shaft;
 
-  // The tangent at the end of a quadratic Bézier is (end - control); use
-  // that to orient the head/tail on a curved arrow.
-  const endTanLen = Math.hypot(x2 - midX, y2 - midY) || 1;
-  const endUx = (x2 - midX) / endTanLen;
-  const endUy = (y2 - midY) / endTanLen;
-  const startTanLen = Math.hypot(midX - x1, midY - y1) || 1;
-  const startUx = (midX - x1) / startTanLen;
-  const startUy = (midY - y1) / startTanLen;
+  const { x: endUx, y: endUy } = curve.endTangent;
+  const { x: startUx, y: startUy } = curve.startTangent;
 
   return (
     <g
@@ -336,10 +327,10 @@ export function ArrowAnnotationView({ annotation, selected, viewScale }: ArrowAn
       {isCurved && (
         <>
           {/* Wide invisible hit-area following the curve, so the arrow stays easy to grab even when heavily bowed. */}
-          <path d={`M ${x1},${y1} Q ${midX},${midY} ${x2},${y2}`} stroke="transparent" strokeWidth={16} fill="none" onPointerDown={onBodyPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} style={{ cursor: "move" }} />
+          <path d={curve.d} stroke="transparent" strokeWidth={16} fill="none" onPointerDown={onBodyPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} style={{ cursor: "move" }} />
           <g pointerEvents="none">
             <path
-              d={`M ${x1},${y1} Q ${midX},${midY} ${x2},${y2}`}
+              d={curve.d}
               stroke={color}
               strokeWidth={arrowShaftWidth(shaft)}
               strokeDasharray={shaft === "dashed" ? "6 4" : undefined}
@@ -393,7 +384,7 @@ export function ArrowAnnotationView({ annotation, selected, viewScale }: ArrowAn
           <circle cx={x1} cy={y1} r={5} fill="var(--panel)" stroke="var(--accent)" strokeWidth={1.6} data-export-exclude="true" onPointerDown={onHandlePointerDown("start")} onPointerMove={onPointerMove} onPointerUp={onPointerUp} style={{ cursor: "grab" }} />
           <circle cx={x2} cy={y2} r={5} fill="var(--panel)" stroke="var(--accent)" strokeWidth={1.6} data-export-exclude="true" onPointerDown={onHandlePointerDown("end")} onPointerMove={onPointerMove} onPointerUp={onPointerUp} style={{ cursor: "grab" }} />
           {isCurved && (
-            <circle cx={midX} cy={midY} r={5} fill="var(--accent)" stroke="var(--panel)" strokeWidth={1.6} data-export-exclude="true" onPointerDown={onHandlePointerDown("curve")} onPointerMove={onPointerMove} onPointerUp={onPointerUp} style={{ cursor: "grab" }} />
+            <circle cx={curve.handle.x} cy={curve.handle.y} r={5} fill="var(--accent)" stroke="var(--panel)" strokeWidth={1.6} data-export-exclude="true" onPointerDown={onHandlePointerDown("curve")} onPointerMove={onPointerMove} onPointerUp={onPointerUp} style={{ cursor: "grab" }} />
           )}
         </>
       )}

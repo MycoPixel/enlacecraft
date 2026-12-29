@@ -93,6 +93,9 @@ export function Sidebar() {
   const setArrowBarb = useMoleculeStore((s) => s.setArrowBarb);
   const arrowHeadSize = useMoleculeStore((s) => s.arrowHeadSize);
   const setArrowHeadSize = useMoleculeStore((s) => s.setArrowHeadSize);
+  const arrowArc = useMoleculeStore((s) => s.arrowArc);
+  const setArrowArc = useMoleculeStore((s) => s.setArrowArc);
+  const setArrowArcOf = useMoleculeStore((s) => s.setArrowArcOf);
   const arrowHeadStyle = useMoleculeStore((s) => s.arrowHeadStyle);
   const setArrowHeadStyle = useMoleculeStore((s) => s.setArrowHeadStyle);
   const arrowTailStyle = useMoleculeStore((s) => s.arrowTailStyle);
@@ -185,6 +188,14 @@ export function Sidebar() {
   const chooseArrowTailStyle = (style: ArrowTailChoice) => {
     setArrowTailStyle(style);
     if (selectedArrowId) setArrowTailStyleOf(selectedArrowId, style);
+  };
+  // Picking a curve shape arms the curved arrow of the tool it was picked
+  // from, and reshapes a selected arrow.
+  const chooseArrowArc = (arc: boolean, barb: "full" | "single") => {
+    setArrowArc(arc);
+    setArrowBarb(barb);
+    setTool("arrow");
+    if (selectedArrowId) setArrowArcOf(selectedArrowId, arc);
   };
   const chooseArrowShaftStyle = (style: ArrowShaftChoice) => {
     setArrowShaftStyle(style);
@@ -491,6 +502,8 @@ export function Sidebar() {
               <ArrowShapePicker
                 value={arrowBarb === "full" ? arrowVariant : "curved"}
                 barb="full"
+                arc={arrowArc}
+                onArcChange={(a) => chooseArrowArc(a, "full")}
                 headSize={arrowHeadSize}
                 headStyle={arrowHeadStyle}
                 onHeadStyleChange={chooseArrowHeadStyle}
@@ -512,6 +525,7 @@ export function Sidebar() {
           <MiniArrow
             variant={arrowBarb === "full" ? arrowVariant : "curved"}
             barb="full"
+            arc={arrowArc}
             headSize={arrowHeadSize}
             headStyle={arrowHeadStyle === "auto" ? undefined : arrowHeadStyle}
             tailStyle={arrowTailStyle === "auto" ? undefined : arrowTailStyle}
@@ -525,12 +539,14 @@ export function Sidebar() {
             <ArrowShapePicker
               value={arrowBarb === "single" ? arrowVariant : "curved"}
               barb="single"
+              arc={arrowArc}
+              onArcChange={(a) => chooseArrowArc(a, "single")}
               active={tool === "arrow" && arrowBarb === "single"}
               onChange={(v) => { chooseArrow(v, "single"); close(); }}
             />
           )}
         >
-          <MiniArrow variant={arrowBarb === "single" ? arrowVariant : "curved"} barb="single" />
+          <MiniArrow variant={arrowBarb === "single" ? arrowVariant : "curved"} barb="single" arc={arrowArc} />
         </ToolDropdown>
         <ToolDropdown title={t("tool.bracket")} active={tool === "bracket"} renderContent={(close) => (
           <BracketVariantPicker variant={bracketVariant} onChange={(v) => { onBracketChange(v); close(); }} active={tool === "bracket"} />

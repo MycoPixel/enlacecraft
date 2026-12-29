@@ -29,6 +29,7 @@ import { parseAtomLabel } from "../model/atomLabelParser";
 import { calibrateImportScale } from "./importScale";
 import { layoutCycle } from "../engine/cycleLayout";
 import { defaultArrowHead, defaultArrowShaft, defaultArrowTail } from "../model/arrowStyle";
+import { arcEndAngle, defaultCurvature } from "../model/curvedArrow";
 import { nextId } from "../model/id";
 import { LIMITS, finalizeImportedMolecule, sanitizePageSetup } from "./validate";
 import {
@@ -690,7 +691,12 @@ export function exportCdxmlDocument(
         const px1 = ann.x1 * scale, py1 = ann.y1 * scale, px2 = ann.x2 * scale, py2 = ann.y2 * scale;
         const curvature = ann.curvature ?? Math.hypot(px2 - px1, py2 - py1) * 0.22;
         const len = Math.hypot(px2 - px1, py2 - py1) || 1;
-        const angular = (curvature / len) * 270; // Approximate angular size
+        // Approximate angular size. An arc arrow is what ChemDraw draws, so its
+        // sweep is known exactly (from world units, the ones curvature is in).
+        const chord = Math.hypot(ann.x2 - ann.x1, ann.y2 - ann.y1);
+        const angular = ann.arc
+          ? (2 * arcEndAngle(chord, ann.curvature ?? defaultCurvature(chord, true)) * 180) / Math.PI
+          : (curvature / len) * 270;
         const angularSign = ann.variant === "curved" ? -1 : 1;
         out += `<arrow id="${arrowGraphicId(ann.id)}" Head3D="${x1} ${y1} 0" Tail3D="${x2} ${y2} 0" AngularSize="${angularSign * Number(angular.toFixed(1))}" ArrowheadHead="${headStyle === "half" ? "Half" : "Full"}" ArrowheadTail="${tailStyle === "half" ? "Half" : tailStyle === "full" ? "Full" : "None"}" ArrowheadType="${headStyle === "open" ? "Open" : headStyle === "circle" ? "Circle" : headStyle === "diamond" ? "Diamond" : "Solid"}"${lineStyleAttr}${ann.headSize ? ` HeadSize="${({ small: 1000, medium: 2250, large: 3500 } as Record<ArrowHeadSize, number>)[ann.headSize!]}"` : ""}/>\n`;
       } else if (ann.variant === "forward") {

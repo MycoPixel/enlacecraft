@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type {
   Annotation, ArrowAnnotation, ArrowHeadSize, ArrowPreview, ArrowVariant, Atom, AtomMoveAnchor, BondOrder, BondPreview, BondStereo, BracketAnnotation, BracketFacing, BracketVariant, CanvasBackground, CatalyticCycle, ChainPreview, CycleSide, Element, FunctionalGroupAttachment, FunctionalGroupTemplate, MarqueeRect, Molecule, ObjectGroup, OrbitalAnnotation, OrbitalDragPreview, OrbitalVariant, PageSetup, Point, ReagentRole, ReagentRow, ReagentTable, RingAttachment, RingTemplate, RotationSession, SGroup, SGroupType, ShapeAnnotation, ShapeVariant, TextAnnotation, Theme, ToolId, TlcPlateAnnotation, TlcSpot, ViewTransform,
 } from "../types/chemistry";
+import { defaultCurvature, isCurvedVariant, reshapeArrow } from "../model/curvedArrow";
 import type { Lang } from "../i18n/translations";
 import type { AlignmentGuide } from "../model/alignmentGuides";
 import { translate } from "../i18n/translate";
@@ -469,6 +470,8 @@ interface MoleculeStore {
   arrowBarb: "full" | "single";
   /** Full-arrowhead size for newly-drawn arrows; see ArrowAnnotation.headSize. */
   arrowHeadSize: ArrowHeadSize;
+  /** New curved arrows are drawn as circular arcs rather than parabolas. */
+  arrowArc: boolean;
   /** Dashed-shaft flag for newly-drawn arrows; see ArrowAnnotation.dashed. */
   arrowDashed: boolean;
   /** Explicit style overrides for newly-drawn arrows. "auto" follows the
@@ -934,6 +937,8 @@ interface MoleculeStore {
   setAlignmentGuides: (guides: AlignmentGuide[]) => void;
   setEditingTextId: (id: string | null) => void;
   setArrowVariant: (v: ArrowVariant) => void;
+  /** Also arms the curved arrow if a straight variant was selected. */
+  setArrowArc: (arc: boolean) => void;
   setArrowBarb: (b: "full" | "single") => void;
   setArrowHeadSize: (s: ArrowHeadSize) => void;
   setArrowDashed: (d: boolean) => void;
@@ -953,7 +958,7 @@ interface MoleculeStore {
   setOrbitalVariant: (v: OrbitalVariant) => void;
   setOrbitalFilled: (f: boolean) => void;
   addTextAnnotation: (p: Point) => string;
-  addArrowAnnotation: (p1: Point, p2: Point, variant: ArrowVariant, barb?: "full" | "single", headSize?: ArrowHeadSize, dashed?: boolean, headStyle?: ArrowAnnotation["headStyle"], tailStyle?: ArrowAnnotation["tailStyle"], shaftStyle?: ArrowAnnotation["shaftStyle"]) => string;
+  addArrowAnnotation: (p1: Point, p2: Point, variant: ArrowVariant, barb?: "full" | "single", headSize?: ArrowHeadSize, dashed?: boolean, headStyle?: ArrowAnnotation["headStyle"], tailStyle?: ArrowAnnotation["tailStyle"], shaftStyle?: ArrowAnnotation["shaftStyle"], arc?: boolean) => string;
   addBracketAnnotation: (p: Point, variant: BracketVariant, facing: BracketFacing) => string;
   addBracketPair: (corner1: Point, corner2: Point, variant: BracketVariant) => { openId: string; closeId: string };
   /** Places a graphics-primitive shape (rectangle/ellipse/line) from the
@@ -1047,6 +1052,8 @@ interface MoleculeStore {
   updateArrowEndpointTransient: (id: string, which: "start" | "end", p: Point) => void;
   updateArrowCurvatureTransient: (id: string, curvature: number) => void;
   setArrowVariantOf: (id: string, variant: ArrowVariant) => void;
+  /** Also turns a straight arrow into a curved one. */
+  setArrowArcOf: (id: string, arc: boolean) => void;
   setArrowBarbOf: (id: string, barb: "full" | "single") => void;
   setArrowHeadSizeOf: (id: string, headSize: ArrowHeadSize) => void;
   setArrowDashedOf: (id: string, dashed: boolean) => void;
@@ -1524,6 +1531,7 @@ export const useMoleculeStore = create<MoleculeStore>((set, get) => {
     arrowVariant: "forward",
     arrowBarb: "full",
     arrowHeadSize: "medium",
+    arrowArc: false,
     arrowDashed: false,
     arrowHeadStyle: "auto",
     arrowTailStyle: "auto",
@@ -2390,6 +2398,8 @@ export const useMoleculeStore = create<MoleculeStore>((set, get) => {
       ),
     setEditingTextId: (id) => set({ editingTextId: id }),
     setArrowVariant: (v) => set({ arrowVariant: v }),
+    setArrowArc: (arc) =>
+      set((s) => ({ arrowArc: arc, arrowVariant: isCurvedVariant(s.arrowVariant) ? s.arrowVariant : "curved" })),
     setArrowBarb: (b) => set({ arrowBarb: b }),
     setArrowHeadSize: (s) => set({ arrowHeadSize: s }),
     setArrowDashed: (d) => set({ arrowDashed: d }),
@@ -3358,10 +3368,12 @@ export const useMoleculeStore = create<MoleculeStore>((set, get) => {
       return id;
     },
 
-    addArrowAnnotation: (p1, p2, variant, barb, headSize, dashed, headStyle, tailStyle, shaftStyle) => {
+    addArrowAnnotation: (p1, p2, variant, barb, headSize, dashed, headStyle, tailStyle, shaftStyle, arc) => {
       const id = nextId();
-      const curvature = Math.hypot(p2.x - p1.x, p2.y - p1.y) * 0.22;
+      const asArc = !!arc && isCurvedVariant(variant);
+      const curvature = defaultCurvature(Math.hypot(p2.x - p1.x, p2.y - p1.y), asArc);
       const ann: ArrowAnnotation = { id, kind: "arrow", x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, variant, curvature, barb, headSize };
+      if (asArc) ann.arc = true;
       if (dashed) ann.dashed = true;
       if (headStyle) ann.headStyle = headStyle;
       if (tailStyle) ann.tailStyle = tailStyle;
@@ -4091,10 +4103,22 @@ export const useMoleculeStore = create<MoleculeStore>((set, get) => {
     },
 
     setArrowVariantOf: (id, variant) => {
+      const { arrowArc } = get();
       commitAnnotations((anns) => {
         const ann = anns[id];
         if (!ann || ann.kind !== "arrow") return anns;
-        return { ...anns, [id]: { ...ann, variant } };
+        // A straight arrow turned curved takes the shape the picker shows.
+        const becomesArc = arrowArc && isCurvedVariant(variant) && !isCurvedVariant(ann.variant);
+        return { ...anns, [id]: { ...(becomesArc ? reshapeArrow(ann, true) : ann), variant } };
+      });
+    },
+
+    setArrowArcOf: (id, arc) => {
+      commitAnnotations((anns) => {
+        const ann = anns[id];
+        if (!ann || ann.kind !== "arrow") return anns;
+        const variant = isCurvedVariant(ann.variant) ? ann.variant : ("curved" as const);
+        return { ...anns, [id]: { ...reshapeArrow(ann, arc), variant } };
       });
     },
 

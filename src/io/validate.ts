@@ -337,6 +337,7 @@ const ARROW_SPEC: Spec<ArrowAnnotation> = {
   y2: COORD,
   variant: oneOf("forward", "equilibrium", "resonance", "retrosynthetic", "curved", "curvedReverse", "dashed", "double", "bold", "openHead", "circleHead", "diamondHead", "tailed"),
   curvature: finite(-10_000, 10_000),
+  arc: flag,
   barb: oneOf("full", "single"),
   headSize: oneOf("small", "medium", "large"),
   dashed: flag,

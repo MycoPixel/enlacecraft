@@ -10,6 +10,7 @@ import {
   type ArrowTailChoice,
   type ArrowTailStyle,
 } from "../../model/arrowStyle";
+import { curvedArrowGeometry, isCurvedVariant } from "../../model/curvedArrow";
 import { useT } from "../../i18n/useT";
 
 interface ArrowShapePickerProps {
@@ -26,6 +27,10 @@ interface ArrowShapePickerProps {
    * comes in one size. Defaults to "medium" so callers that don't care
    * (the fishhook picker) can omit it entirely. */
   headSize?: ArrowHeadSize;
+  /** Shape of the curved variants: circular arc or (default) parabola. The
+   * row that chooses it only appears when a change handler is supplied. */
+  arc?: boolean;
+  onArcChange?: (arc: boolean) => void;
   /** Explicit style overrides for the arrow being drawn (or edited). The
    * "auto" choice means "follow the variant", which is the pre-override
    * behaviour and remains the default. Style rows are only rendered when
@@ -71,6 +76,8 @@ export function ArrowShapePicker({
   active,
   barb,
   headSize = "medium",
+  arc = false,
+  onArcChange,
   headStyle = "auto",
   onHeadStyleChange,
   tailStyle = "auto",
@@ -89,10 +96,30 @@ export function ArrowShapePicker({
             onClick={() => onChange(v)}
             title={t(`arrow.${v}`)}
           >
-            <MiniArrow variant={v} barb={barb} headSize={headSize} />
+            <MiniArrow variant={v} barb={barb} headSize={headSize} arc={arc} />
           </button>
         ))}
       </div>
+
+      {onArcChange && (
+        <div className="arrow-style-section">
+          <div className="arrow-style-label">{t("arrow.style.curve")}</div>
+          <div className="arrow-curve-grid">
+            {[false, true].map((choice) => (
+              <button
+                key={String(choice)}
+                className={`arrow-variant-btn arrow-curve-btn ${active && arc === choice ? "arrow-variant-btn--active" : ""}`}
+                onClick={() => onArcChange(choice)}
+                title={t(choice ? "arrow.curve.arcHint" : "arrow.curve.parabolaHint")}
+                aria-pressed={active && arc === choice}
+              >
+                <MiniCurvePreview arc={choice} />
+                <span>{t(choice ? "arrow.curve.arc" : "arrow.curve.parabola")}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {onShaftStyleChange && (
         <StyleRow label={t("arrow.style.shaft")}>
@@ -355,10 +382,12 @@ export function MiniArrow({
   headStyle,
   tailStyle,
   shaftStyle,
+  arc = false,
 }: {
   variant: ArrowVariant;
   barb: "full" | "single";
   headSize?: ArrowHeadSize;
+  arc?: boolean;
   headStyle?: ArrowHeadStyle;
   tailStyle?: ArrowTailStyle;
   shaftStyle?: ArrowShaftStyle;
@@ -366,18 +395,28 @@ export function MiniArrow({
   const shaft = shaftStyle ?? defaultArrowShaft({ variant });
   const head = headStyle ?? defaultArrowHead({ variant, barb });
   const tail = tailStyle ?? defaultArrowTail({ variant });
-  const isCurved = variant === "curved" || variant === "curvedReverse";
-
-  if (isCurved) {
-    const start = variant === "curved" ? { x: 3, y: 9 } : { x: 3, y: 12 };
-    const ctrl = variant === "curved" ? { x: 13, y: 17 } : { x: 13, y: 1 };
-    const end = variant === "curved" ? { x: 23, y: 12 } : { x: 23, y: 9 };
-    const endAngle = (Math.atan2(end.y - ctrl.y, end.x - ctrl.x) * 180) / Math.PI;
-    const startAngle = (Math.atan2(ctrl.y - start.y, ctrl.x - start.x) * 180) / Math.PI;
+  if (isCurvedVariant(variant)) {
+    // "curved" bows downwards in the icon and "curvedReverse" upwards. The
+    // arc preview is taller than the parabola's so the difference reads at
+    // this size.
+    const down = variant === "curved";
+    const geometry = curvedArrowGeometry({
+      x1: 3,
+      y1: down ? 5 : 13,
+      x2: 23,
+      y2: down ? 5 : 13,
+      variant,
+      curvature: arc ? 18 : 16,
+      arc,
+    });
+    const start = { x: 3, y: down ? 5 : 13 };
+    const end = { x: 23, y: down ? 5 : 13 };
+    const endAngle = (Math.atan2(geometry.endTangent.y, geometry.endTangent.x) * 180) / Math.PI;
+    const startAngle = (Math.atan2(geometry.startTangent.y, geometry.startTangent.x) * 180) / Math.PI;
     return (
       <svg width="28" height="18" viewBox="0 0 28 18">
         <path
-          d={`M ${start.x},${start.y} Q ${ctrl.x},${ctrl.y} ${end.x},${end.y}`}
+          d={geometry.d}
           stroke="currentColor"
           strokeWidth={shaft === "bold" ? 2.6 : 1.3}
           strokeDasharray={shaft === "dashed" ? "3.5 2.5" : undefined}
@@ -435,6 +474,20 @@ export function MiniArrow({
       ) : (
         <MiniStraight fromX={3} fromY={9} toX={23} toY={9} shaft={shaft} head={head} tail={tail} size={headSize} />
       )}
+    </svg>
+  );
+}
+
+function MiniCurvePreview({ arc }: { arc: boolean }) {
+  return (
+    <svg width="28" height="18" viewBox="0 0 28 18" aria-hidden="true">
+      <path
+        d={curvedArrowGeometry({ x1: 5, y1: 15, x2: 23, y2: 15, variant: "curvedReverse", curvature: 22, arc }).d}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.3}
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

@@ -52,6 +52,9 @@ export function MobileToolbar() {
   const setArrowBarb = useMoleculeStore((s) => s.setArrowBarb);
   const arrowHeadSize = useMoleculeStore((s) => s.arrowHeadSize);
   const setArrowHeadSize = useMoleculeStore((s) => s.setArrowHeadSize);
+  const arrowArc = useMoleculeStore((s) => s.arrowArc);
+  const setArrowArc = useMoleculeStore((s) => s.setArrowArc);
+  const setArrowArcOf = useMoleculeStore((s) => s.setArrowArcOf);
   const setArrowVariantOf = useMoleculeStore((s) => s.setArrowVariantOf);
   const setArrowBarbOf = useMoleculeStore((s) => s.setArrowBarbOf);
   const setArrowHeadSizeOf = useMoleculeStore((s) => s.setArrowHeadSizeOf);
@@ -184,6 +187,13 @@ export function MobileToolbar() {
 
   // Head/tail/shaft overrides mirror the sidebar's helpers: the chosen
   // value arms the next arrow and restyles a selected one.
+  const chooseArrowArc = (arc: boolean, barb: "full" | "single") => {
+    setArrowArc(arc);
+    setArrowBarb(barb);
+    choose("arrow");
+    if (selectedArrowId) setArrowArcOf(selectedArrowId, arc);
+  };
+
   const chooseArrowHeadStyle = (style: ArrowHeadChoice) => {
     setArrowHeadStyle(style);
     if (selectedArrowId) setArrowHeadStyleOf(selectedArrowId, style);
@@ -233,6 +243,8 @@ export function MobileToolbar() {
               <ArrowShapePicker
                 value={arrowBarb === "full" ? arrowVariant : "curved"}
                 barb="full"
+                arc={arrowArc}
+                onArcChange={(a) => chooseArrowArc(a, "full")}
                 headSize={arrowHeadSize}
                 headStyle={arrowHeadStyle}
                 onHeadStyleChange={chooseArrowHeadStyle}
@@ -250,6 +262,8 @@ export function MobileToolbar() {
             <ArrowShapePicker
               value={arrowBarb === "single" ? arrowVariant : "curved"}
               barb="single"
+              arc={arrowArc}
+              onArcChange={(a) => chooseArrowArc(a, "single")}
               active
               onChange={(v) => chooseArrow(v, "single")}
             />
@@ -528,6 +542,7 @@ export function MobileToolbar() {
           <MiniArrow
             variant={arrowBarb === "full" ? arrowVariant : "curved"}
             barb="full"
+            arc={arrowArc}
             headSize={arrowHeadSize}
             headStyle={arrowHeadStyle === "auto" ? undefined : arrowHeadStyle}
             tailStyle={arrowTailStyle === "auto" ? undefined : arrowTailStyle}
@@ -540,7 +555,7 @@ export function MobileToolbar() {
           active={(panel === "arrowsFishhook") || (tool === "arrow" && arrowBarb === "single")}
           onClick={() => setPanel(panel === "arrowsFishhook" ? null : "arrowsFishhook")}
         >
-          <MiniArrow variant={arrowBarb === "single" ? arrowVariant : "curved"} barb="single" />
+          <MiniArrow variant={arrowBarb === "single" ? arrowVariant : "curved"} barb="single" arc={arrowArc} />
         </ToolButton>
         <ToolButton big title={t("tool.bracket")} active={panel === "brackets" || tool === "bracket"} onClick={() => setPanel(panel === "brackets" ? null : "brackets")}>
           <Brackets size={20} />

@@ -34,7 +34,9 @@ build.
   placeholder substituents (R, R1, R', Ar, X, Nu, E, ...)
 - Reaction/mechanism-arrow tool: straight, equilibrium, resonance, retrosynthetic,
   and curved arrows, in both full (electron-pair) and fishhook (single-electron)
-  barb styles, with adjustable arrowhead size and a dashed-shaft option
+  barb styles, with adjustable arrowhead size and a dashed-shaft option; curved
+  arrows can be a parabola or a circular arc (taller and steeper at both ends,
+  for short arrows)
 - Bond styles: bold, bold wedged hash, and plain dashed bonds alongside the
   usual single/double/triple/wedge/hash/wavy set
 - Brackets (for polymers, ions, and other grouped structures), text annotations

@@ -2445,6 +2445,18 @@ button.valence-warn--button:hover {
   padding: 2px 1px;
 }
 
+/* Parabola / arc choice for the curved variants: glyph plus word. */
+.arrow-curve-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+}
+
+.arrow-curve-btn {
+  gap: 4px;
+  font-size: 12px;
+}
+
 .arrow-variant-btn {
   display: flex;
   align-items: center;

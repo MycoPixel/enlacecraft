@@ -899,6 +899,13 @@ export interface ArrowAnnotation extends ZOrdered {
    */
   curvature?: number;
   /**
+   * Draws a "curved" / "curvedReverse" arrow as a circular arc instead of the
+   * default parabola: same ends and same height, but steeper at both ends, so
+   * a short arrow still points at its target. Ignored by the other variants.
+   * Absent means the parabola, which is how every older drawing reads.
+   */
+  arc?: boolean;
+  /**
    * Arrowhead style: "full" (default, both barbs — a bonding electron
    * *pair* moving) or "single" (one barb only, a "fishhook" — a *single*
    * electron moving, as in radical/homolytic mechanisms). Optional for
