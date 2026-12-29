@@ -29,9 +29,9 @@ import { parseAtomLabel } from "../model/atomLabelParser";
 import { calibrateImportScale } from "./importScale";
 import { layoutCycle } from "../engine/cycleLayout";
 import { defaultArrowHead, defaultArrowShaft, defaultArrowTail } from "../model/arrowStyle";
-import { arcEndAngle, defaultCurvature } from "../model/curvedArrow";
+import { arcEndAngle, defaultCurvature, isCurvedVariant } from "../model/curvedArrow";
 import { nextId } from "../model/id";
-import { LIMITS, finalizeImportedMolecule, sanitizePageSetup } from "./validate";
+import { LIMITS, finalizeImportedMolecule, newRepairReport, sanitizeAnnotation, sanitizePageSetup } from "./validate";
 import {
   A4_PAGE_HEIGHT,
   A4_PAGE_WIDTH,
@@ -687,18 +687,21 @@ export function exportCdxmlDocument(
       const tailAttr = tailMap[tailStyle] ?? "None";
 
       if (ann.variant === "curved" || ann.variant === "curvedReverse") {
-        // Export curved arrows as <arrow> elements with AngularSize
-        const px1 = ann.x1 * scale, py1 = ann.y1 * scale, px2 = ann.x2 * scale, py2 = ann.y2 * scale;
-        const curvature = ann.curvature ?? Math.hypot(px2 - px1, py2 - py1) * 0.22;
-        const len = Math.hypot(px2 - px1, py2 - py1) || 1;
-        // Approximate angular size. An arc arrow is what ChemDraw draws, so its
-        // sweep is known exactly (from world units, the ones curvature is in).
-        const chord = Math.hypot(ann.x2 - ann.x1, ann.y2 - ann.y1);
-        const angular = ann.arc
-          ? (2 * arcEndAngle(chord, ann.curvature ?? defaultCurvature(chord, true)) * 180) / Math.PI
-          : (curvature / len) * 270;
-        const angularSign = ann.variant === "curved" ? -1 : 1;
-        out += `<arrow id="${arrowGraphicId(ann.id)}" Head3D="${x1} ${y1} 0" Tail3D="${x2} ${y2} 0" AngularSize="${angularSign * Number(angular.toFixed(1))}" ArrowheadHead="${headStyle === "half" ? "Half" : "Full"}" ArrowheadTail="${tailStyle === "half" ? "Half" : tailStyle === "full" ? "Full" : "None"}" ArrowheadType="${headStyle === "open" ? "Open" : headStyle === "circle" ? "Circle" : headStyle === "diamond" ? "Diamond" : "Solid"}"${lineStyleAttr}${ann.headSize ? ` HeadSize="${({ small: 1000, medium: 2250, large: 3500 } as Record<ArrowHeadSize, number>)[ann.headSize!]}"` : ""}/>\n`;
+        // Export curved arrows as <arrow> elements: the head is at (x2,y2),
+        // the sweep is that of the circle through both ends and the apex, and
+        // the bounding box says which side it bulges to.
+        const dx = ann.x2 - ann.x1, dy = ann.y2 - ann.y1;
+        const chord = Math.hypot(dx, dy) || 1;
+        const curvature = ann.curvature ?? defaultCurvature(chord, !!ann.arc);
+        const side = ann.variant === "curved" ? 1 : -1;
+        // The apex sits half the curvature off the middle of the chord.
+        const apexX = (ann.x1 + ann.x2) / 2 - (dy / chord) * side * (curvature / 2);
+        const apexY = (ann.y1 + ann.y2) / 2 + (dx / chord) * side * (curvature / 2);
+        const xs = [ann.x1, ann.x2, apexX], ys = [ann.y1, ann.y2, apexY];
+        const box = `${u(Math.min(...xs))} ${u(Math.min(...ys))} ${u(Math.max(...xs))} ${u(Math.max(...ys))}`;
+        // Positive AngularSize runs counterclockwise on screen from tail to head.
+        const angular = side * ((2 * arcEndAngle(chord, curvature) * 180) / Math.PI);
+        out += `<arrow id="${arrowGraphicId(ann.id)}" BoundingBox="${box}" Head3D="${x2} ${y2} 0" Tail3D="${x1} ${y1} 0" AngularSize="${Number(angular.toFixed(1))}" ArrowheadHead="${headStyle === "half" ? "Half" : "Full"}" ArrowheadTail="${tailStyle === "half" ? "Half" : tailStyle === "full" ? "Full" : "None"}" ArrowheadType="${headStyle === "open" ? "Open" : headStyle === "circle" ? "Circle" : headStyle === "diamond" ? "Diamond" : "Solid"}"${lineStyleAttr}${ann.headSize ? ` HeadSize="${({ small: 1000, medium: 2250, large: 3500 } as Record<ArrowHeadSize, number>)[ann.headSize!]}"` : ""}${ownCurveAttribute(ann, curvature / chord)}/>\n`;
       } else if (ann.variant === "forward") {
         out += `<graphic id="${arrowGraphicId(ann.id)}" BoundingBox="${x1} ${y1} ${x2} ${y2}" GraphicType="Line" Head="${headAttr}" Tail="${tailAttr}"${lineStyleAttr}${ann.headSize ? ` HeadSize="${({ small: 1000, medium: 2250, large: 3500 } as Record<ArrowHeadSize, number>)[ann.headSize!]}"` : ""}/>\n`;
       } else if (ann.variant === "resonance") {
@@ -1193,6 +1196,39 @@ function formatNumber(v: number): string {
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
+}
+
+/**
+ * Private attribute on a curved <arrow>. CDXML has no way to say "parabola or
+ * arc", how tall, or which barb, so the app's own settings travel alongside
+ * the standard geometry and are read back exactly. Other programs ignore it.
+ */
+const CURVE_ATTR = "EnlaceCraftCurve";
+
+/** `bow` is the curvature as a fraction of the chord, so it survives the
+ * rescaling between the canvas and the file. */
+function ownCurveAttribute(ann: ArrowAnnotation, bow: number): string {
+  const { variant, arc, barb, headSize, headStyle, tailStyle, shaftStyle, dashed } = ann;
+  const data = { variant, bow, arc, barb, headSize, headStyle, tailStyle, shaftStyle, dashed };
+  return ` ${CURVE_ATTR}="${escapeXml(JSON.stringify(data))}"`;
+}
+
+/** Rebuilds a curved arrow from CURVE_ATTR, given its two ends on the canvas.
+ * The attribute is untrusted text, so it goes through the same validation as
+ * any other annotation; null falls back to reading the standard geometry. */
+function readOwnCurve(el: Element, x1: number, y1: number, x2: number, y2: number): ArrowAnnotation | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(el.getAttribute(CURVE_ATTR) ?? "null");
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== "object") return null;
+  const { bow, ...look } = data as Record<string, unknown>;
+  if (typeof bow !== "number") return null;
+  const curvature = bow * Math.hypot(x2 - x1, y2 - y1);
+  const ann = sanitizeAnnotation({ ...look, kind: "arrow", x1, y1, x2, y2, curvature }, newRepairReport(), nextId());
+  return ann?.kind === "arrow" && isCurvedVariant(ann.variant) ? ann : null;
 }
 
 /** Parses a graphic's BoundingBox ("x1 y1 x2 y2") into four finite numbers,
@@ -1810,6 +1846,9 @@ function importAnnotations(
   // importer originally assumed — which is why every arrow from a current
   // ChemDraw file used to vanish. Older/hand-written x1/y1/x2/y2 files are
   // still accepted.
+  const writtenHere = doc.documentElement.getAttribute("CreationProgram") === "EnlaceCraft";
+  // File units per canvas unit at the time this app wrote the file.
+  const exportScale = (parseFloat(doc.documentElement.getAttribute("BondLength") ?? "") || DEFAULT_BOND_LENGTH) / BOND_LEN;
   for (const el of Array.from(doc.querySelectorAll("arrow"))) {
     if (cycleOwned.has(el)) continue;
     const legacy = ["x1", "y1", "x2", "y2"].map((a) => parseFloat(el.getAttribute(a) ?? ""));
@@ -1866,10 +1905,27 @@ function importAnnotations(
     const headSize = cdxHeadSize(el.getAttribute("HeadSize"));
     room();
     if (curved) {
-      const points = head !== "none" ? { x1: tailPt.x, y1: tailPt.y, x2: headPt.x, y2: headPt.y } : { x1: headPt.x, y1: headPt.y, x2: tailPt.x, y2: tailPt.y };
-      const bow = arcBow(points.x1, points.y1, points.x2, points.y2, bbox);
-      const endClass = head !== "none" ? head : tail;
-      annotations.push(makeArrow(points.x1, points.y1, points.x2, points.y2, bow.variant, scale, endClass === "half" ? "single" : "full", bow.curvature, headSize, parsedHeadStyle, parsedTailStyle, parsedShaftStyle));
+      // Up to 1.21 this app wrote its curved arrows with head and tail
+      // swapped and no bounding box; those files are recognisable, and their
+      // AngularSize still says which side and how tall the arrow was.
+      const oldExport = writtenHere && !bbox && !el.hasAttribute("Center3D") && !el.hasAttribute(CURVE_ATTR);
+      const forwards = oldExport ? false : head !== "none";
+      const points = forwards ? { x1: tailPt.x, y1: tailPt.y, x2: headPt.x, y2: headPt.y } : { x1: headPt.x, y1: headPt.y, x2: tailPt.x, y2: tailPt.y };
+      const own = readOwnCurve(el, points.x1 * scale, points.y1 * scale, points.x2 * scale, points.y2 * scale);
+      if (own) {
+        annotations.push(own);
+      } else {
+        let bow = arcBow(points.x1, points.y1, points.x2, points.y2, bbox);
+        if (oldExport) {
+          const chord = Math.hypot(points.x2 - points.x1, points.y2 - points.y1) * scale;
+          bow = { variant: angular < 0 ? "curved" : "curvedReverse", curvature: (Math.abs(angular) / 270) * exportScale * chord };
+        }
+        const endClass = head !== "none" ? head : tail;
+        const barb = endClass === "half" ? "single" : "full";
+        // "Solid" says the head is filled, not that it has both barbs.
+        const headStyle = endClass === "half" && parsedHeadStyle === "full" ? "half" : parsedHeadStyle;
+        annotations.push(makeArrow(points.x1, points.y1, points.x2, points.y2, bow.variant, scale, barb, bow.curvature, headSize, headStyle, parsedTailStyle, parsedShaftStyle));
+      }
     } else if (head === "full" && tail === "full") {
       annotations.push(makeArrow(tailPt.x, tailPt.y, headPt.x, headPt.y, "resonance", scale, "full", undefined, headSize, parsedHeadStyle, parsedTailStyle, parsedShaftStyle));
     } else if (head === "half" && tail === "half") {

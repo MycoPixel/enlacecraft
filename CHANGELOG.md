@@ -15,6 +15,9 @@ tagged with it.
   taller, above all on short arrows, and leaves and arrives more steeply, so
   the head still points at its target; the handle adjusts the height as before.
   Existing drawings are unchanged.
+- Fixed: a curved arrow saved to CDXML (or inside an SVG) came back pointing
+  the wrong way, at the default height. It now reopens exactly as drawn, and
+  files saved by earlier versions are read the right way round too.
 
 ## 1.21.0
 

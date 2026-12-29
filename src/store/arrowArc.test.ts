@@ -68,6 +68,6 @@ describe("arc-shaped curved arrows", () => {
     expect(sanitizeAnnotation(arrow(id), newRepairReport())).toMatchObject({ arc: true });
     // curvature = 0.6 × length, so each end leaves at 2·atan(0.6)
     const cdxml = exportCdxmlDocument(emptyMolecule(), [arrow(id)], "m");
-    expect(cdxml).toContain(`AngularSize="-${((4 * Math.atan(0.6) * 180) / Math.PI).toFixed(1)}"`);
+    expect(cdxml).toContain(`AngularSize="${((4 * Math.atan(0.6) * 180) / Math.PI).toFixed(1)}"`);
   });
 });
